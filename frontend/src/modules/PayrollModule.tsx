@@ -310,6 +310,9 @@ interface PayrollRecord {
     unpaidLeaveDateCount?: number;
     sourceSessionCount?: number;
     overtimeBasis?: 'DAILY' | 'CUTOFF_NET';
+    attendanceDeductionBasis?: 'WORKED_DAYS';
+    attendanceDayCount?: number;
+    attendanceRequiredMinutes?: number;
   } | null;
 }
 
@@ -1532,7 +1535,8 @@ const toCents = (val: any): number => {
                   <button type="button" disabled={isSaving} onClick={() => setPreviewRevision(version => version + 1)} className="ml-2 font-semibold text-indigo-600 disabled:opacity-50">Refresh Preview</button>
                 </div>
                 {savedPreview?.configurationRequired && <p className="text-xs text-amber-700">Open Employee Details and save the agreed wage once before saving payroll. Future cutoffs load the saved pay setup automatically.</p>}
-                {!savedPreview?.configurationRequired && <p className="text-xs text-slate-500">{summary?.overtimeBasis === 'CUTOFF_NET' ? 'Ordinary cutoff balance: overtime starts above the required ordinary hours; shortages are deducted at the normal hourly rate. Rest-day work is paid separately.' : 'Daily overtime: ordinary workday overtime and shortfalls are calculated separately. Rest-day work has its own rates.'}</p>}
+                {!savedPreview?.configurationRequired && <p className="text-xs text-slate-500">{summary?.attendanceDeductionBasis === 'WORKED_DAYS' ? (summary.overtimeBasis === 'DAILY' ? 'Fixed salary: absent days do not reduce basic pay. Each worked day’s overtime and time shortfall are calculated separately. Rest-day work and other deductions apply as usual.' : 'Fixed salary: absent days do not reduce basic pay. Ordinary hours are balanced against eight hours per credited attendance date, so overtime can offset short days within the cutoff. Rest-day work and other deductions apply as usual.') : summary?.overtimeBasis === 'CUTOFF_NET' ? 'Ordinary cutoff balance: overtime starts above the required ordinary hours; shortages are deducted at the normal hourly rate. Rest-day work is paid separately.' : 'Daily overtime: ordinary workday overtime and shortfalls are calculated separately. Rest-day work has its own rates.'}</p>}
+                {summary?.attendanceDeductionBasis === 'WORKED_DAYS' && savedPreview?.source.workedDateCount === 0 && <p role="status" className="text-xs text-amber-800">No complete work sessions were found. The saved fixed-salary rule still pays the full basic salary. Check attendance and missing punches before saving.</p>}
                 <h3 className="font-bold text-slate-800 border-b pb-1.5 text-[10px] sm:text-xs uppercase tracking-wider">Time & Attendance</h3>
                 <div className="grid grid-cols-4 gap-2 sm:gap-3">
                   <InputField compact type="text" disabled label="Required Paid Days" value={savedPreview?.configurationRequired ? 'Setup required' : String((summary?.requiredMinutes ?? 0) / 480)} />
@@ -1587,6 +1591,7 @@ const toCents = (val: any): number => {
                   <div className="flex justify-between"><span className="text-slate-500">Rate per Day:</span> <span className="font-mono">₱{computed.ratePerDay.toFixed(2)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-500">Rate per Hour:</span> <span className="font-mono">₱{computed.ratePerHour.toFixed(2)}</span></div>
                   <div className="flex justify-between"><span className="text-slate-500">Required Hours:</span> <span className="font-mono">{formatDecToHM(computed.requiredHrs)}</span></div>
+                  {summary?.attendanceDeductionBasis === 'WORKED_DAYS' && <><div className="flex justify-between"><span className="text-slate-500">Credited Attendance Dates:</span><span className="font-mono">{summary.attendanceDayCount}</span></div><div className="flex justify-between"><span className="text-slate-500">Worked-day Attendance Target:</span><span className="font-mono">{formatDecToHM((summary.attendanceRequiredMinutes ?? 0) / 60)}</span></div><p className="text-[10px] text-slate-500">Required hours above describe the agreed salary divisor. Only the worked-day attendance target is used for time shortfalls and ordinary overtime.</p></>}
                   {summary?.grossMinutes !== undefined && <div className="flex justify-between"><span className="text-slate-500">Before Unpaid Breaks:</span> <span className="font-mono">{formatDecToHM(summary.grossMinutes / 60)}</span></div>}
                   {summary?.lunchDeductionMinutes !== undefined && <div className="flex justify-between"><span className="text-slate-500">Unpaid Breaks:</span> <span className="font-mono">{formatDecToHM(summary.lunchDeductionMinutes / 60)}</span></div>}
                   {summary?.lunchPolicy === 'FIXED_DAILY' && <p className="text-[10px] text-slate-500">One automatic hour of unpaid break is shared across same-day sessions. Off-clock gaps within the scheduled shift count toward it. Recorded break overrides take precedence. Workdays of one hour or less have no automatic break.</p>}
@@ -1997,6 +2002,7 @@ const toCents = (val: any): number => {
                                 daysWorked: basis.paidDays, basicSalary: basis.basicSalary,
                                 ratePerDay: basis.ratePerDay, overtimeBasis: effectiveProfile.overtimeBasis ?? 'CUTOFF_NET',
                                 workingWeekdays: effectiveProfile.workingWeekdays,
+                                attendanceDeductionBasis: effectiveProfile.attendanceDeductionBasis,
                                 ...(effectiveProfile.basis === 'CUTOFF' ? { payRateSource: { amount: emp.baseRate, days: effectiveProfile.referenceDays } } : {}),
                               });
                               tableOtLogged = payrollCalculation.totalOvertimeMinutes / 60;

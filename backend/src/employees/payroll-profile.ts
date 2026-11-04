@@ -7,6 +7,8 @@ export type PayrollProfile = {
   fixedPaidDays?: number;
   overtimeBasis?: 'DAILY' | 'CUTOFF_NET';
   rulesSource?: 'COMPANY' | 'EMPLOYEE';
+  /** Explicit fixed-salary exception; omitted profiles retain absence deductions. */
+  attendanceDeductionBasis?: 'WORKED_DAYS';
 } & (
   | { basis: 'DAILY'; dailyRate: number }
   | { basis: 'CUTOFF'; referenceDays: number }
@@ -68,6 +70,14 @@ export function validatePayrollProfile(value: unknown): PayrollProfile | null {
     !['SCHEDULED', 'FIXED'].includes(String(profile.paidDayBasis))
   )
     throw new Error('Unsupported pay profile or paid-day rule.');
+  if (
+    profile.attendanceDeductionBasis !== undefined &&
+    (profile.attendanceDeductionBasis !== 'WORKED_DAYS' ||
+      profile.basis !== 'CUTOFF')
+  )
+    throw new Error(
+      'Absence-protected salary is available only for a fixed cutoff salary.',
+    );
   const weekdays = profile.workingWeekdays;
   if (
     profile.rulesSource !== undefined &&
@@ -132,6 +142,7 @@ export function validatePayrollProfile(value: unknown): PayrollProfile | null {
     'workingWeekdays',
     'overtimeBasis',
     'rulesSource',
+    'attendanceDeductionBasis',
     ...(profile.basis === 'DAILY' ? ['dailyRate'] : ['referenceDays']),
     ...(profile.paidDayBasis === 'FIXED' ? ['fixedPaidDays'] : []),
   ];
@@ -146,6 +157,9 @@ export function validatePayrollProfile(value: unknown): PayrollProfile | null {
       : {}),
     ...(profile.rulesSource !== undefined
       ? { rulesSource: profile.rulesSource }
+      : {}),
+    ...(profile.attendanceDeductionBasis === 'WORKED_DAYS'
+      ? { attendanceDeductionBasis: 'WORKED_DAYS' as const }
       : {}),
     ...(profile.paidDayBasis === 'FIXED'
       ? { fixedPaidDays: Number(profile.fixedPaidDays) }

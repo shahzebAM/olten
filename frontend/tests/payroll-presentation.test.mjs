@@ -10,6 +10,7 @@ const restDayApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-rest
 const workflowApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-workflow-approval.json', import.meta.url), 'utf8'));
 const biometricsApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-biometrics-approval.json', import.meta.url), 'utf8'));
 const sameDayApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-same-day-breaks-approval.json', import.meta.url), 'utf8'));
+const fixedSalaryApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-fixed-salary-approval.json', import.meta.url), 'utf8'));
 const source = readFileSync(new URL('../src/modules/PayrollModule.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const tree = ts.createSourceFile('PayrollModule.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
@@ -34,6 +35,8 @@ test('approved rest-day payroll changes chain to the retained Excel and UI basel
   assert.equal(sameDayApproved.previousApproval, 'payroll-biometrics-approval.json');
   assert.equal(sameDayApproved.previousNonClassCodeSHA256, biometricsApproved.nonClassCodeSHA256);
   assert.deepEqual(sameDayApproved.scope, ['same-day-session-break-accounting', 'payroll-break-explanation']);
+  assert.equal(fixedSalaryApproved.previousNonClassCodeSHA256, sameDayApproved.nonClassCodeSHA256);
+  assert.equal(fixedSalaryApproved.parentCommit, '85eced3153af3ea56aabd22de0ac8270d4d3d705');
   const transformed = ts.transform(tree, [context => {
     const visit = node => {
       if (ts.isImportDeclaration(node) && !node.importClause && node.moduleSpecifier.text === './payroll-workspace.css') return undefined;
@@ -43,7 +46,7 @@ test('approved rest-day payroll changes chain to the retained Excel and UI basel
     return node => ts.visitNode(node, visit);
   }]);
   try {
-    assert.equal(hash(printer.printFile(transformed.transformed[0])), sameDayApproved.nonClassCodeSHA256);
+    assert.equal(hash(printer.printFile(transformed.transformed[0])), fixedSalaryApproved.nonClassCodeSHA256);
   } finally { transformed.dispose(); }
 });
 

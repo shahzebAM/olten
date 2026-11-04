@@ -10,6 +10,7 @@ export type PaySetupDraft = {
   workingWeekdays: number[];
   overtimeBasis: 'DAILY' | 'CUTOFF_NET';
   rulesSource: 'COMPANY' | 'EMPLOYEE';
+  protectAbsentDays: boolean;
 };
 
 export const createPaySetupDraft = (profile?: PayrollProfile | null): PaySetupDraft => ({
@@ -21,6 +22,7 @@ export const createPaySetupDraft = (profile?: PayrollProfile | null): PaySetupDr
   workingWeekdays: [...(profile?.workingWeekdays ?? [1, 2, 3, 4, 5, 6])],
   overtimeBasis: profile?.overtimeBasis ?? 'CUTOFF_NET',
   rulesSource: profile ? profile.rulesSource ?? 'EMPLOYEE' : 'COMPANY',
+  protectAbsentDays: profile?.attendanceDeductionBasis === 'WORKED_DAYS',
 });
 
 export function profileFromPaySetup(draft: PaySetupDraft, defaults: PayrollDefaults | null): PayrollProfile {
@@ -33,6 +35,7 @@ export function profileFromPaySetup(draft: PaySetupDraft, defaults: PayrollDefau
     rulesSource: draft.rulesSource,
     workingWeekdays: draft.rulesSource === 'COMPANY' ? defaults!.workingWeekdays : draft.workingWeekdays,
     overtimeBasis: draft.rulesSource === 'COMPANY' ? defaults!.overtimeBasis : draft.overtimeBasis,
+    ...(draft.basis === 'CUTOFF' && draft.protectAbsentDays ? { attendanceDeductionBasis: 'WORKED_DAYS' } : {}),
     ...(draft.basis === 'DAILY' ? { dailyRate: Number(draft.dailyRate) } : { referenceDays: Number(draft.referenceDays) }),
     ...(draft.basis === 'CUTOFF' || draft.paidDayBasis === 'FIXED'
       ? { fixedPaidDays: Number(draft.basis === 'CUTOFF' ? draft.referenceDays : draft.fixedPaidDays) } : {}),

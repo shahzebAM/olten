@@ -1051,6 +1051,9 @@ export class EmployeesService {
       basicSalary: basis?.basicSalary ?? employee.baseRate,
       overtimeBasis: profile?.overtimeBasis ?? 'CUTOFF_NET',
       workingWeekdays: profile?.workingWeekdays,
+      ...(profile?.attendanceDeductionBasis === 'WORKED_DAYS'
+        ? { attendanceDeductionBasis: profile.attendanceDeductionBasis }
+        : {}),
       ...(basis ? { ratePerDay: basis.ratePerDay } : {}),
       ...(profile?.basis === 'CUTOFF'
         ? {

@@ -57,6 +57,9 @@ test('approved rest-day calculator and profile changes preserve the other protec
   const sameDayApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-same-day-breaks-approval.json', import.meta.url), 'utf8'));
   const quickEntryApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-quick-entry-approval.json', import.meta.url), 'utf8'));
   const removalApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-session-removal-approval.json', import.meta.url), 'utf8'));
+  const fixedSalaryApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-fixed-salary-approval.json', import.meta.url), 'utf8'));
+  assert.equal(fixedSalaryApproved.parentCommit, '85eced3153af3ea56aabd22de0ac8270d4d3d705');
+  assert.deepEqual(fixedSalaryApproved.scope, ['selected-fixed-salary-worked-day-deductions']);
   assert.equal(removalApproved.parentCommit, '49e61e49d22f5b74d4edf81eb7a2183118251f97');
   assert.equal(removalApproved.previousApproval, 'payroll-quick-entry-approval.json');
   assert.deepEqual(removalApproved.scope, ['attendance-session-removal']);
@@ -84,14 +87,17 @@ test('approved rest-day calculator and profile changes preserve the other protec
       assert.equal(restDayApproved.previousCalculatorSHA256, approved.calculatorSHA256);
       assert.equal(sameDayApproved.previousCalculatorSHA256, restDayApproved.calculatorSHA256);
       assert.deepEqual(sameDayApproved.scope, ['same-day-session-break-accounting', 'payroll-break-explanation']);
-      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), sameDayApproved.calculatorSHA256, entry.File);
+      assert.equal(fixedSalaryApproved.previousCalculatorSHA256, sameDayApproved.calculatorSHA256);
+      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), fixedSalaryApproved.calculatorSHA256, entry.File);
     } else if (entry.File.replaceAll('\\', '/') === 'frontend/src/modules/PayrollProfileEditor.tsx') {
       assert.equal(restDayApproved.previousProfileEditorSHA256, entry.SHA256);
       assert.equal(workflowApproved.previousProfileEditorSHA256, restDayApproved.profileEditorSHA256);
-      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), workflowApproved.profileEditorSHA256, entry.File);
+      assert.equal(fixedSalaryApproved.previousProfileEditorSHA256, workflowApproved.profileEditorSHA256);
+      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), fixedSalaryApproved.profileEditorSHA256, entry.File);
     } else if (entry.File.replaceAll('\\', '/') === 'backend/src/employees/payroll-profile.ts') {
       assert.equal(workflowApproved.previousProfileHelpersSHA256, entry.SHA256);
-      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), workflowApproved.profileHelpersSHA256, entry.File);
+      assert.equal(fixedSalaryApproved.previousProfileHelpersSHA256, workflowApproved.profileHelpersSHA256);
+      assert.equal(createHash('sha256').update(content).digest('hex').toUpperCase(), fixedSalaryApproved.profileHelpersSHA256, entry.File);
       const basisResolver = content.slice(content.indexOf('export function resolvePayrollBasis('));
       assert.equal(createHash('sha256').update(basisResolver).digest('hex'), workflowApproved.basisResolverSHA256, 'Existing payroll basis formulas remain unchanged');
     } else if (entry.File.replaceAll('\\', '/') === 'frontend/src/modules/AttendanceEntryGrid.tsx') {

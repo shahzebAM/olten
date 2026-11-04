@@ -1,0 +1,20 @@
+{
+  "parentCommit": "85eced3153af3ea56aabd22de0ac8270d4d3d705",
+  "approvedOn": "2026-11-04",
+  "scope": [
+    "selected-fixed-salary-worked-day-deductions"
+  ],
+  "authorization": "User requested selected fixed salaries without absent-day reduction and explicitly confirmed keeping worked-day time deductions and usual other deductions. Existing profiles without the opt-in flag and saved payroll history remain unchanged.",
+  "previousCalculatorSHA256": "6A79472F8C054F5D7F3DBAFCC037DD6A477CCEB85E74597E8997A5ED75D8ACB2",
+  "calculatorSHA256": "F3E2AD2B2977F49174EF3A627B0768E73435ACF86D91D464E37C853F55654F65",
+  "previousProfileHelpersSHA256": "C1AE477F64EF1858EEED4BFEBD546080243596D60B727332DFEB92E64B35B293",
+  "profileHelpersSHA256": "64C42362C7040B24CD4D8543B011DFE2A689C28AF02BF019DB7C8A38DB69DCB5",
+  "previousProfileEditorSHA256": "8D0EDA162599997E5ECA12A9FB06EB51EE03CD8761A1D2021ADE5C37A4E700BE",
+  "profileEditorSHA256": "C7745F2DFEB58C7A1092E0B3CE1F309096A8A94B53D2BEE4DD58ACABD95AD7EB",
+  "previousNonClassCodeSHA256": "025728a46170030534f026e3ab876bfee7a914248b03a07753fd9e0fe06374b2",
+  "nonClassCodeSHA256": "1699030f1c559cee54b80b8fa80e1fa26f1d0aae1f4a8cc8ceb6946fbac15b99",
+  "printTemplatesSHA256": {
+    "payslip-print-area": "45f21a5183255ebcfc05c723381c91deb9d3501f317e29055d76860acb84ee11",
+    "report-print-area": "df036fb72dbe68cdaa579a1886b558a687789ea339593686592e6188476742a3"
+  }
+}

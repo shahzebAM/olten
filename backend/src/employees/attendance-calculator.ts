@@ -901,6 +901,8 @@ export interface AttendancePayrollOptions extends AttendanceAggregationOptions {
   payRateSource?: { amount: number; days: number };
   overtimeBasis?: 'DAILY' | 'CUTOFF_NET';
   workingWeekdays?: number[];
+  /** Compare attendance only on credited ordinary dates for selected fixed salaries. */
+  attendanceDeductionBasis?: 'WORKED_DAYS';
 }
 
 export const calculateAttendancePayroll = (
@@ -968,10 +970,15 @@ export const calculateAttendancePayroll = (
     (sum, day) => sum + day.work.netMinutes,
     0,
   );
-  const ordinaryMinutes = summary.netMinutes - restDayMinutes;
-  const ordinaryRegularMinutes =
-    summary.regularMinutes -
-    restDays.reduce((sum, day) => sum + workOnly(day).regular, 0);
+  const protectAbsentDays = options.attendanceDeductionBasis === 'WORKED_DAYS';
+  const ordinaryDays = summary.days.filter((day) => !isRestDay(day.date));
+  const ordinaryMinutes = protectAbsentDays
+    ? ordinaryDays.reduce((sum, day) => sum + day.metrics.netMinutes, 0)
+    : summary.netMinutes - restDayMinutes;
+  const ordinaryRegularMinutes = protectAbsentDays
+    ? ordinaryDays.reduce((sum, day) => sum + day.metrics.regularMinutes, 0)
+    : summary.regularMinutes -
+      restDays.reduce((sum, day) => sum + workOnly(day).regular, 0);
   const ordinaryDailyOvertimeMinutes =
     summary.otMinutes -
     restDays.reduce((sum, day) => sum + workOnly(day).overtime, 0);
@@ -983,15 +990,30 @@ export const calculateAttendancePayroll = (
     (sum, day) => sum + day.work.overtimeMinutes,
     0,
   );
+  // Gross time identifies a real interval even when its unpaid break consumes
+  // all net time. Paid leave also credits a date; incomplete punches, blanks
+  // and unpaid leave do not invent a worked date or an absence deduction.
+  const creditedOrdinaryDays = protectAbsentDays
+    ? ordinaryDays.filter((day) => day.metrics.grossMinutes > 0)
+    : [];
+  const attendanceRequiredMinutes = protectAbsentDays
+    ? creditedOrdinaryDays.length * 480
+    : requiredMinutes;
   const regularMinutes =
     overtimeBasis === 'CUTOFF_NET'
-      ? Math.min(ordinaryMinutes, requiredMinutes)
+      ? Math.min(ordinaryMinutes, attendanceRequiredMinutes)
       : ordinaryRegularMinutes;
   const overtimeMinutes =
     overtimeBasis === 'CUTOFF_NET'
-      ? Math.max(0, ordinaryMinutes - requiredMinutes)
+      ? Math.max(0, ordinaryMinutes - attendanceRequiredMinutes)
       : ordinaryDailyOvertimeMinutes;
-  const undertimeMinutes = Math.max(0, requiredMinutes - regularMinutes);
+  const undertimeMinutes =
+    protectAbsentDays && overtimeBasis === 'DAILY'
+      ? creditedOrdinaryDays.reduce(
+          (sum, day) => sum + Math.max(0, 480 - day.metrics.regularMinutes),
+          0,
+        )
+      : Math.max(0, attendanceRequiredMinutes - regularMinutes);
   const ratePerDay =
     options.ratePerDay !== undefined &&
     Number.isFinite(options.ratePerDay) &&
@@ -1039,6 +1061,13 @@ export const calculateAttendancePayroll = (
     lateMinutes: summary.lateMinutes,
     undertimeMinutes,
     requiredMinutes,
+    ...(protectAbsentDays
+      ? {
+          attendanceDeductionBasis: 'WORKED_DAYS' as const,
+          attendanceDayCount: creditedOrdinaryDays.length,
+          attendanceRequiredMinutes,
+        }
+      : {}),
     basicSalary,
     ratePerDay,
     ratePerHour,

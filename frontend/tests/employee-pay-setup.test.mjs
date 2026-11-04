@@ -73,6 +73,31 @@ test('legacy fixed salary profiles remain individual agreements with their exact
   assert.throws(() => helpers.buildEmployeePaySetup(draft, '', 9815, defaults), /positive agreed cutoff salary/);
 });
 
+test('absence protection is explicit, saved per fixed-salary employee and omitted for daily wages', () => {
+  const fixed = { version: 1, basis: 'CUTOFF', referenceDays: 15, paidDayBasis: 'FIXED', fixedPaidDays: 15, workingWeekdays: [1, 2, 3, 4, 5, 6] };
+  const legacy = helpers.createPaySetupDraft(fixed);
+  assert.equal(legacy.protectAbsentDays, false);
+  assert.equal(helpers.createPaySetupDraft().protectAbsentDays, false);
+  assert.equal(helpers.profileFromPaySetup(legacy, defaults).attendanceDeductionBasis, undefined);
+  const draft = { ...legacy, protectAbsentDays: true };
+  const payload = helpers.buildEmployeePaySetup(draft, '20000', 20000, defaults);
+  assert.equal(payload.baseRate, 20000);
+  assert.equal(payload.payrollProfile.attendanceDeductionBasis, 'WORKED_DAYS');
+  assert.equal(payload.payrollProfile.referenceDays, 15);
+  assert.equal(helpers.createPaySetupDraft(payload.payrollProfile).protectAbsentDays, true);
+  const html = renderFields(draft, { baseRate: '20000' });
+  assert.match(html, /aria-label="Keep full cutoff salary when days are absent"[^>]*checked=""/);
+  assert.match(html, /Time shortfalls on worked days still apply/);
+  assert.match(html, /Tax, contributions, loans and other deductions continue as usual/);
+  assert.doesNotMatch(html, /Review fixed paid days/);
+  const dailyDraft = { ...draft, basis: 'DAILY', dailyRate: '755' };
+  assert.equal(helpers.profileFromPaySetup(dailyDraft, defaults).attendanceDeductionBasis, undefined);
+  assert.doesNotMatch(renderFields(dailyDraft), /aria-label="Keep full cutoff salary when days are absent"/);
+  const summary = renderToStaticMarkup(React.createElement(fields.SavedEmployeePaySetup, { employee: { id: 1, company: 'Example', baseRate: 20000, payrollProfile: payload.payrollProfile } }));
+  assert.match(summary, /Full cutoff salary protected from absent-day deductions/);
+  assert.doesNotMatch(summary, /<input|<select|<button/);
+});
+
 test('company default failures block inheritance and invalid wages never get inferred', () => {
   const draft = { ...helpers.createPaySetupDraft(), dailyRate: '755' };
   assert.throws(() => helpers.buildEmployeePaySetup(draft, '', null, null), /Load the company payroll defaults/);
