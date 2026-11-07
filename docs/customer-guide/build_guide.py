@@ -50,15 +50,15 @@ def register_fonts():
 
 register_fonts()
 styles = getSampleStyleSheet()
-styles.add(ParagraphStyle(name='GuideBody', fontName='Guide', fontSize=10.5, leading=15, textColor=INK, spaceAfter=4))
-styles.add(ParagraphStyle(name='GuideSmall', parent=styles['GuideBody'], fontSize=9, leading=11.5, textColor=MUTED, spaceAfter=2.5))
-styles.add(ParagraphStyle(name='GuideHeading', fontName='GuideBold', fontSize=23, leading=28, textColor=INK, spaceAfter=10, keepWithNext=True))
-styles.add(ParagraphStyle(name='GuideSub', fontName='GuideBold', fontSize=12, leading=16, textColor=TEAL, spaceBefore=5, spaceAfter=4, keepWithNext=True))
-styles.add(ParagraphStyle(name='GuideStep', parent=styles['GuideBody'], fontSize=11, leading=14, spaceAfter=2))
+styles.add(ParagraphStyle(name='GuideBody', fontName='Guide', fontSize=10.5, leading=14.2, textColor=INK, spaceAfter=3))
+styles.add(ParagraphStyle(name='GuideSmall', parent=styles['GuideBody'], fontSize=9, leading=11.2, textColor=MUTED, spaceAfter=2))
+styles.add(ParagraphStyle(name='GuideHeading', fontName='GuideBold', fontSize=23, leading=28, textColor=INK, spaceAfter=8, keepWithNext=True))
+styles.add(ParagraphStyle(name='GuideSub', fontName='GuideBold', fontSize=12, leading=16, textColor=TEAL, spaceBefore=3, spaceAfter=3, keepWithNext=True))
+styles.add(ParagraphStyle(name='GuideStep', parent=styles['GuideBody'], fontSize=10.5, leading=13.4, spaceAfter=1.5))
 styles.add(ParagraphStyle(name='GuideCardTitle', parent=styles['GuideSub'], spaceBefore=0, spaceAfter=4))
 styles.add(ParagraphStyle(name='GuideNumber', fontName='GuideBold', fontSize=13, leading=18, textColor=TEAL))
 styles.add(ParagraphStyle(name='GuideCaption', parent=styles['GuideSmall'], fontSize=9.5, leading=13, alignment=TA_CENTER))
-styles.add(ParagraphStyle(name='GuideKicker', parent=styles['GuideSmall'], fontName='GuideBold', fontSize=9, textColor=TEAL, spaceAfter=7))
+styles.add(ParagraphStyle(name='GuideKicker', parent=styles['GuideSmall'], fontName='GuideBold', fontSize=9, textColor=TEAL, spaceAfter=5))
 
 
 def p(text, style='GuideBody'):
@@ -249,9 +249,23 @@ def build(args):
     story += [p('Reading and navigation', 'GuideSub')]
     story += bullets(['Use the clickable contents or PDF bookmarks to jump to a task.', 'Open the screen reference after each task. Zoom the PDF when inspecting a field or table.', 'Buttons and fields may be hidden when your role does not permit the action. Ask the workspace administrator to review your access.', 'Verify the company at the top of the application before entering records. Financial posting, stock dispatch and deletion are deliberate actions.'], 'GuideBody')
     story += [Paragraph('Application: <link href="https://olten.vercel.app" color="#007C91">https://olten.vercel.app</link>', styles['GuideSmall']), PageBreak()]
+    story += [chapter_heading('What is included in this edition', 'updated_workflows'),
+              p('Use the detailed tasks and screen references that follow when training a new team or reviewing a changed workflow.')]
+    updates = [
+        ('Employee pay setup', 'Save the agreed wage once in Employee Details. Payroll reads the saved wage, working days and overtime rules automatically.'),
+        ('Company payroll defaults', 'Set the usual company working weekdays and overtime method. Keep individual employee exceptions where agreed.'),
+        ('Biometric imports and corrected exports', 'Match personnel IDs, keep missing punches blank, create separate daily sessions and review automatic replacements when reuploading.'),
+        ('Faster attendance corrections', 'Use compact manual time entry, add real sessions on the same day and remove an incorrect session with a confirmed result.'),
+        ('Selected fixed salaries', 'Enable the employee option that preserves cutoff basic salary for absent days while retaining worked-day time treatment and other deductions.'),
+        ('Company menu and responsive screens', 'Use the current catalog, customer, purchasing and sales screens. Super Admin can arrange shared company headings and module positions.'),
+        ('Connected accounting review', 'Follow posting roles, financial statements, cash-flow classifications, inventory comparison, bank matching and retained audit history.'),
+    ]
+    for title, explanation in updates:
+        story += [p(title, 'GuideSub'), p(explanation)]
+    story += [Spacer(1, 8), p('Start with access, accounts and master records for a new company. Start with company defaults and employee pay setup for payroll. Updating attendance or a pay rule does not rewrite an already saved payroll; review processed-payroll corrections separately.', 'GuideSmall'), PageBreak()]
     story += [chapter_heading('Contents', 'contents')]
     toc = TableOfContents()
-    toc.levelStyles = [ParagraphStyle('toc', fontName='Guide', fontSize=10.2, leading=15, leftIndent=0, firstLineIndent=0, spaceBefore=3, textColor=INK)]
+    toc.levelStyles = [ParagraphStyle('toc', fontName='Guide', fontSize=9.8, leading=12.5, leftIndent=0, firstLineIndent=0, spaceBefore=0, spaceAfter=0, textColor=INK)]
     story += [toc, PageBreak()]
     maps = [
         ('Connection map 1 - Set up, create demand and receive stock', [
@@ -405,7 +419,9 @@ def build(args):
     target = args.output or OUT / ('Olten_ERP_Complete_User_Guide_DRAFT.pdf' if args.draft else 'Olten_ERP_Complete_User_Guide.pdf')
     doc = GuideDoc(target, args.draft)
     doc.multiBuild(story)
-    report = {'output': str(target), 'chapters': len(chapters), 'screenshots': len(used_shots), 'missing': sorted(set(missing)), 'draft': args.draft, 'pages': doc.page}
+    report = {'output': str(target), 'edition': data.get('asOf'), 'chapters': len(chapters), 'screenshots': len(used_shots),
+              'currentEditionScreenshots': sum(manifest.get(shot, {}).get('edition') == data.get('asOf') for shot in used_shots),
+              'missing': sorted(set(missing)), 'draft': args.draft, 'pages': doc.page}
     (OUT / 'guide-build-report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report))
 

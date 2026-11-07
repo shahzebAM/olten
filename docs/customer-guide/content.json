@@ -1,9 +1,9 @@
 {
   "title": "Olten ERP - Complete Customer User Guide",
-  "subtitle": "From first-time setup to delivery, accounting, service and payroll",
-  "version": "Customer training edition - 26 October 2026",
-  "asOf": "26 October 2026",
-  "overview": "Follow this handbook in order when setting up a new organization. Once setup is complete, use the workflow maps and chapter headings to find a daily task. Screenshots show synthetic training records, not a customer's live information. Buttons are shown only when the signed-in account has the required access. Save each record and check the success message before proceeding to the next module. New accounting screens require the matching app release; contact your administrator if a screen described here is missing.",
+  "subtitle": "Complete step by step customer guide with connected workflows and current screens",
+  "version": "Customer training edition - 7 November 2026",
+  "asOf": "7 November 2026",
+  "overview": "Follow this handbook in order when setting up a company. Begin with staff access, accounting accounts and master records, then follow the connected operational and payroll workflows. Use the contents, workflow maps and screen references to find a daily task. Screenshots show demonstration records. Check the company, review the proposed change and confirm each saved result before continuing. Payroll setup, biometrics imports, attendance corrections and fixed-salary exceptions are included in this edition.",
   "chapters": [
     {
       "id": "sign-in",
@@ -19,7 +19,7 @@
         "Open the app address supplied by your administrator. Enter Username and Password, then select Access Systems.",
         "On Select Organization, select your assigned company card. The training screenshots use Demo Medical Trading.",
         "Confirm the organization name in the workspace heading before opening a module.",
-        "Use Switch Org to return to company selection when changing organizations. Use Logout or Secure Logout when finished."
+        "Use Switch company in the top bar to return to company selection; some workspace screens label this Switch Org. Use Sign out, Logout or Secure Logout when finished."
       ],
       "result": "The company workspace displays the modules available to your account.",
       "notes": [
@@ -203,7 +203,7 @@
         "Initialize accounts and grant each team member the appropriate access."
       ],
       "steps": [
-        "Use the collapsible side navigation and module search to find a workspace. Check the company context and page heading before entering records; expand the mobile menu when the side navigation is hidden.",
+        "Use the collapsible side navigation and Find a module search to reach a workspace. On a narrow screen, open the menu when the sidebar is hidden. Confirm the company and page heading before entering records.",
         "Use Customer Directory, Supplier Directory and Master Inventory to prepare reusable master records before entering transactions.",
         "For a customer request, start with Create Order Slip. The resulting order feeds P.O. > Fulfillment and Delivery & Proof of Delivery.",
         "If stock must be purchased, use P.O. for supplier procurement, and Importation & Receiving for shipment, customs and inspected receipt.",
@@ -215,7 +215,8 @@
       "result": "Each team knows which saved record the next module needs.",
       "notes": [
         "The running training example uses Northstar Demo Hospital, Global Demo Medical Supplies and Patient Monitor Demo Model.",
-        "Customer fulfillment starts from an Order Slip. Supplier procurement and customer fulfillment share one P.O. workspace but remain different transaction types."
+        "Customer fulfillment starts from an Order Slip. Supplier procurement and customer fulfillment share one P.O. workspace but remain different transaction types.",
+        "A global Super Admin can rename and arrange the company menu. Different heading names do not change the permissions or meaning of a module. Payroll has its own personnel and finance navigation."
       ],
       "connections": {
         "Comes from": "Configured company workspace",
@@ -229,8 +230,41 @@
       ]
     },
     {
+      "id": "company-menu",
+      "title": "7. Customize the shared company menu",
+      "module": "Company workspace / Edit company menu",
+      "roles": "Global Super Admin only",
+      "purpose": "Arrange headings and modules in the order used by the company while retaining every staff member's existing access.",
+      "before": [
+        "Select the intended company and sign in as the global Super Admin."
+      ],
+      "steps": [
+        "In the company workspace, select Edit company menu in the sidebar or beside Your modules.",
+        "Change Heading name to the label your team needs, for example Overview, Sales or Operations. Use + Add heading for another group.",
+        "Use a heading's drag handle or up/down controls to change group order. Move modules by their handles, their up/down buttons or the Move to heading selector.",
+        "For keyboard control, focus a drag handle, press Space, use the arrow keys, then press Space to drop. On touch devices, hold the handle before moving it.",
+        "Move every module out of a heading before using Remove empty heading. Use Use default groups only when you intend to replace the current arrangement.",
+        "Select Save company menu. Reopen the workspace and confirm the order. If another Super Admin changed the menu, close and reopen the editor to load the current version before saving again."
+      ],
+      "result": "The saved headings and module arrangement are shared within the selected company. Each person still sees only their permitted modules.",
+      "notes": [
+        "Every module must remain assigned exactly once. Adding a heading does not create a new ERP module.",
+        "Menu changes do not grant company membership, module clearance or financial approval authority. Use Manage Users for those decisions."
+      ],
+      "connections": {
+        "Comes from": "Company workspace and Super Admin access",
+        "Next module": "Staff use the shared navigation to open their permitted workflows"
+      },
+      "screenshots": [
+        {
+          "id": "84-workspace-menu",
+          "caption": "Rename headings, add a group and arrange modules before saving the company menu."
+        }
+      ]
+    },
+    {
       "id": "customers",
-      "title": "7. Register the customer and pricing category",
+      "title": "8. Register the customer and pricing category",
       "module": "Customer Directory",
       "roles": "User with Sales access; category management where authorized",
       "purpose": "Create the hospital/customer identity that will be reused by orders, invoices, payments and service records.",
@@ -267,7 +301,7 @@
     },
     {
       "id": "product-catalog",
-      "title": "8. Register products and review prices",
+      "title": "9. Register products and review prices",
       "module": "Master Inventory / Product Catalog",
       "roles": "User with Master Inventory access; restricted actions require administrator authority",
       "purpose": "Create the product identity used by purchasing, receiving, reservation, dispatch and costing.",
@@ -305,7 +339,7 @@
     },
     {
       "id": "catalog-excel",
-      "title": "9. Use catalog Excel import and export safely",
+      "title": "10. Use catalog Excel import and export safely",
       "module": "Master Inventory / Product Catalog",
       "roles": "Authorized administrator",
       "purpose": "Load or update multiple catalog rows using the app's existing spreadsheet format.",
@@ -339,7 +373,7 @@
     },
     {
       "id": "suppliers",
-      "title": "10. Register the supplier and assigned products",
+      "title": "11. Register the supplier and assigned products",
       "module": "Supplier Directory",
       "roles": "User with Purchasing access",
       "purpose": "Prepare the vendor identity and supplier-specific cost list for purchase orders and bills.",
@@ -376,7 +410,7 @@
     },
     {
       "id": "warehouse-setup",
-      "title": "11. Create facilities, bins and tracking controls",
+      "title": "12. Create facilities, bins and tracking controls",
       "module": "Master Inventory and Warehouse & Cycle Counts",
       "roles": "Warehouse user; administrator or warehouse approver for product controls",
       "purpose": "Give stock a physical home before receiving and allocating controlled items.",
@@ -414,7 +448,7 @@
     },
     {
       "id": "qr-labels",
-      "title": "12. Generate labels and use the scanner",
+      "title": "13. Generate labels and use the scanner",
       "module": "QR Generator",
       "roles": "Authorized QR user; administrator verification for database generation or regeneration",
       "purpose": "Print readable product labels and use the same product identity in stock counts, transfers and picking.",
@@ -447,7 +481,7 @@
     },
     {
       "id": "os-demand",
-      "title": "13. Start the customer request with an Order Slip",
+      "title": "14. Start the customer request with an Order Slip",
       "module": "Create Order Slip",
       "roles": "User with Sales access",
       "purpose": "Capture the customer's demand once, before procurement or delivery work begins.",
@@ -459,6 +493,7 @@
         "Open Create Order Slip. Search customer and select Northstar Demo Hospital.",
         "Check the proposed OS number. Search to add the first product and select Patient Monitor Demo Model.",
         "Enter the requested quantity. The main fulfilled example uses one Patient Monitor Demo Model. Review unit prices from the selected customer's category and add any other requested items.",
+        "Review OFF QTY and WHSE QTY before promising availability. On desktop, point to WHSE QTY to open the warehouse breakdown, then choose All Whse or a named warehouse. Use SYNC to refresh quantities; the displayed total is not itself a stock reservation.",
         "Apply 12% VAT only when appropriate for the document. Review subtotal, VAT and total before generating the Order Slip.",
         "Save/generate the OS and record the actual saved number shown in the success view. Numbers shown before saving are suggestions; if another user saves that number first, the app advances to an available number. A saved document keeps its number. The main fulfilled example is OS-1001. Use Print Order Slip when a copy is required.",
         "If sufficient eligible stock is already available, proceed to Approve & reserve. If stock is missing, retain the OS as the source demand and continue to supplier procurement; reserve after accepted stock is available."
@@ -466,7 +501,8 @@
       "result": "One saved OS records the customer, items, quantities, prices and tax choice.",
       "notes": [
         "Generating a document does not issue physical stock. Approval reserves eligible stock; dispatch later issues it.",
-        "Do not create another standalone customer PO for the same request. The fulfillment record is derived from this OS."
+        "Do not create another standalone customer PO for the same request. The fulfillment record is derived from this OS.",
+        "Customer and product search narrow the available records. Confirm the selected record after searching; typed text alone does not create or select a customer or product."
       ],
       "connections": {
         "Comes from": "Customer and catalog records",
@@ -475,17 +511,21 @@
       "screenshots": [
         {
           "id": "16-create-os",
-          "caption": "Separate entry example: ten Sterile Syringe 5 mL units. The main fulfillment example uses one monitor on OS-1001."
+          "caption": "Select the customer, add products and review quantities, category prices, tax and the proposed document number."
+        },
+        {
+          "id": "85-stock-availability",
+          "caption": "The warehouse quantity breakdown lets staff inspect total and per-warehouse balances."
         },
         {
           "id": "17-os-success",
-          "caption": "Separate generated example OS-1002 for ten syringes (PHP 257.60). The same approval and document controls apply to the main OS-1001 example."
+          "caption": "After the OS is saved, continue with reservation, final documents and fulfillment using its actual saved number."
         }
       ]
     },
     {
       "id": "supplier-po",
-      "title": "14. Create the supplier PO from the OS demand",
+      "title": "15. Create the supplier PO from the OS demand",
       "module": "P.O. / Generate P.O.",
       "roles": "User with Purchasing access",
       "purpose": "Order the goods that are missing for an existing customer request, using the shared P.O. workspace.",
@@ -504,7 +544,8 @@
       "result": "The supplier PO records what the business is buying and retains its source OS reference.",
       "notes": [
         "Generate P.O. and P.O. Ledger concern purchases from suppliers. Fulfillment concerns the customer order generated from the OS. They share a workspace, not the same stock movement.",
-        "Do not receive imported goods once here and again through GRN."
+        "Do not receive imported goods once here and again through GRN.",
+        "Customer demand must originate from a saved OS. Supplier procurement and customer fulfillment remain linked stages inside the same P.O. workspace; do not create a second customer demand record for the same request."
       ],
       "connections": {
         "Comes from": "Saved customer OS and supplier catalog",
@@ -523,7 +564,7 @@
     },
     {
       "id": "requisition-quotation",
-      "title": "15. Use requisitions and compare supplier quotations",
+      "title": "16. Use requisitions and compare supplier quotations",
       "module": "Importation & Receiving / Requisitions",
       "roles": "Importation or Purchasing staff with module access; authorized requisition approver",
       "purpose": "Record a purchase request and compare supplier offers before committing to an import purchase.",
@@ -562,7 +603,7 @@
     },
     {
       "id": "import-shipment",
-      "title": "16. Create the import file and shipment",
+      "title": "17. Create the import file and shipment",
       "module": "Importation & Receiving / Shipments",
       "roles": "Authorized Importation staff",
       "purpose": "Track which ordered quantities are actually shipping, including partial and consolidated supplier POs.",
@@ -595,7 +636,7 @@
     },
     {
       "id": "customs-expenses",
-      "title": "17. Record customs clearance and import expenses",
+      "title": "18. Record customs clearance and import expenses",
       "module": "Importation & Receiving / Customs",
       "roles": "Authorized Importation staff",
       "purpose": "Record cleared quantities and the actual import charges needed for receiving and cost review.",
@@ -628,7 +669,7 @@
     },
     {
       "id": "grn-qc",
-      "title": "18. Receive cleared goods and record QC",
+      "title": "19. Receive cleared goods and record QC",
       "module": "Importation & Receiving / GRN & QC",
       "roles": "Authorized receiving and QC staff",
       "purpose": "Separate accepted, rejected and held goods before warehouse placement or sale.",
@@ -659,13 +700,13 @@
         },
         {
           "id": "27-grn-form",
-          "caption": "Receive quantities and capture batch, expiry and inspection evidence."
+          "caption": "QC entry controls for the selected shipment. This training shipment is already received and has zero remaining cleared quantity; do not receive it again."
         }
       ]
     },
     {
       "id": "ai-docs",
-      "title": "19. Upload, organize and search company documents",
+      "title": "20. Upload, organize and search company documents",
       "module": "AI Docs Engine",
       "roles": "User with AI Docs access",
       "purpose": "Keep company documents organized and searchable for operational review, reminders and invoice OCR.",
@@ -693,13 +734,13 @@
       "screenshots": [
         {
           "id": "50-document-workspace",
-          "caption": "The document workspace offers folders, Upload, local filtering and AI document search."
+          "caption": "Document workspace controls with a connection warning in this training example. Confirm Drive access before uploading files."
         }
       ]
     },
     {
       "id": "document-reminders",
-      "title": "20. Review expiry reminders and replace renewed documents",
+      "title": "21. Review expiry reminders and replace renewed documents",
       "module": "AI Docs Engine / Expiry Reminders",
       "roles": "User with AI Docs access",
       "purpose": "Check AI-read expiry information against the source and keep renewal follow-up current.",
@@ -727,13 +768,13 @@
       "screenshots": [
         {
           "id": "51-document-reminders",
-          "caption": "Review the expiry reminder list and source-document actions."
+          "caption": "The reminder panel shows its connection state. When connected, review due reminders and their source-document actions here."
         }
       ]
     },
     {
       "id": "import-documents",
-      "title": "21. Link regulatory and shipment documents",
+      "title": "22. Link regulatory and shipment documents",
       "module": "Importation & Receiving / Documents",
       "roles": "User with the necessary importation and document access",
       "purpose": "Keep supporting documents connected to the appropriate import file, shipment or product.",
@@ -766,7 +807,7 @@
     },
     {
       "id": "stock-placement",
-      "title": "22. Place accepted goods into bins",
+      "title": "23. Place accepted goods into bins",
       "module": "Warehouse & Cycle Counts / Warehouse",
       "roles": "Authorized Warehouse staff",
       "purpose": "Turn inspected accepted receipts into located stock that can be reserved and picked.",
@@ -804,7 +845,7 @@
     },
     {
       "id": "landed-cost",
-      "title": "23. Calculate and approve true landed cost",
+      "title": "24. Calculate and approve true landed cost",
       "module": "Landed Cost & Finance / Landed costs",
       "roles": "Authorized Purchasing/Importation/Finance preparer; authorized Finance or Management approver",
       "purpose": "Allocate supplier-currency costs and import charges across shipment items before approving the cost reference.",
@@ -842,7 +883,7 @@
     },
     {
       "id": "supplier-bill",
-      "title": "24. Create and post the supplier bill",
+      "title": "25. Create and post the supplier bill",
       "module": "Landed Cost & Finance / Invoices & bills",
       "roles": "Authorized Finance or Management user within company approval limit",
       "purpose": "Recognize the actual amount owed to the supplier or import-expense vendor.",
@@ -876,7 +917,7 @@
     },
     {
       "id": "reservation",
-      "title": "25. Approve the OS and reserve customer stock",
+      "title": "26. Approve the OS and reserve customer stock",
       "module": "Create Order Slip / O.S. Ledger and P.O. / Fulfillment",
       "roles": "Authorized OS approver; Sales user for tracking",
       "purpose": "Lock eligible stock for the saved customer order so the same units are not promised twice.",
@@ -914,7 +955,7 @@
     },
     {
       "id": "fo-pl",
-      "title": "26. Generate the Final Order or Packing List",
+      "title": "27. Generate the Final Order or Packing List",
       "module": "Create Order Slip / O.S. Ledger",
       "roles": "Authorized Sales user",
       "purpose": "Create downstream order documents while retaining the original OS and its fulfillment relationship.",
@@ -952,7 +993,7 @@
     },
     {
       "id": "delivery-picking",
-      "title": "27. Schedule delivery and verify FEFO picks",
+      "title": "28. Schedule delivery and verify FEFO picks",
       "module": "Delivery & Proof of Delivery",
       "roles": "Authorized Warehouse / Delivery operator",
       "purpose": "Pick the actual reserved goods and verify identity before issuing physical stock.",
@@ -986,7 +1027,7 @@
     },
     {
       "id": "dispatch-pod",
-      "title": "28. Confirm dispatch and save signed POD",
+      "title": "29. Confirm dispatch and save signed POD",
       "module": "Delivery & Proof of Delivery",
       "roles": "Authorized dispatch/POD operator",
       "purpose": "Record the stock issue once, then record what the customer actually received.",
@@ -1019,7 +1060,7 @@
     },
     {
       "id": "customer-invoice",
-      "title": "29. Create and post the customer invoice after POD",
+      "title": "30. Create and post the customer invoice after POD",
       "module": "Landed Cost & Finance / Invoices & bills",
       "roles": "Authorized Finance or Management user",
       "purpose": "Bill only the customer quantities supported by confirmed POD and an active Final Order.",
@@ -1059,7 +1100,7 @@
     },
     {
       "id": "memos",
-      "title": "30. Authorize a credit or debit memo",
+      "title": "31. Authorize a credit or debit memo",
       "module": "Landed Cost & Finance / Invoices & bills",
       "roles": "Authorized Finance/Management approver within company limit",
       "purpose": "Record a reviewed financial adjustment against an already posted invoice or bill.",
@@ -1098,7 +1139,7 @@
     },
     {
       "id": "customer-payment",
-      "title": "31. Record and allocate a customer payment",
+      "title": "32. Record and allocate a customer payment",
       "module": "Landed Cost & Finance / Payments & aging",
       "roles": "Authorized Finance or Management user",
       "purpose": "Apply one confirmed receipt to one or several outstanding invoices without leaving unexplained allocations.",
@@ -1137,7 +1178,7 @@
     },
     {
       "id": "supplier-payment",
-      "title": "32. Request, approve and record supplier payment",
+      "title": "33. Request, approve and record supplier payment",
       "module": "Landed Cost & Finance / Payments & aging",
       "roles": "Authorized Finance/Management staff and approver",
       "purpose": "Separate a request to pay from the confirmed payment transaction.",
@@ -1172,7 +1213,7 @@
     },
     {
       "id": "aging",
-      "title": "33. Review receivables, payables and customer balances",
+      "title": "34. Review receivables, payables and customer balances",
       "module": "Landed Cost & Finance / Payments & aging",
       "roles": "Authorized Finance/Management/Auditor reader; Sales where permitted for customer balances",
       "purpose": "See what remains unpaid and prioritize collection or supplier settlement.",
@@ -1205,7 +1246,7 @@
     },
     {
       "id": "warehouse-transfer-count",
-      "title": "34. Transfer stock, change condition and count bins",
+      "title": "35. Transfer stock, change condition and count bins",
       "module": "Warehouse & Cycle Counts",
       "roles": "Warehouse operator; authorized administrator/warehouse approver for count approval",
       "purpose": "Keep physical locations and balances accurate after receiving and dispatch.",
@@ -1242,7 +1283,7 @@
     },
     {
       "id": "inventory-ledger",
-      "title": "35. Review stock movements and hub balances",
+      "title": "36. Review stock movements and hub balances",
       "module": "Master Inventory / Stock Ledger and Warehouses",
       "roles": "User with Master Inventory access",
       "purpose": "Trace why stock changed and confirm which facility holds the remaining goods.",
@@ -1280,7 +1321,7 @@
     },
     {
       "id": "document-ledger",
-      "title": "36. Find, print and manage sales documents",
+      "title": "37. Find, print and manage sales documents",
       "module": "O.S. Ledger and Create Order Slip",
       "roles": "User with Sales access; controlled actions require appropriate authority",
       "purpose": "Reuse saved sales documents rather than creating a duplicate when a copy or follow-up is needed.",
@@ -1317,7 +1358,7 @@
     },
     {
       "id": "manual-journals",
-      "title": "37. Post a balanced manual journal and inspect Books",
+      "title": "38. Post a balanced manual journal and inspect Books",
       "module": "Books & Reconciliation / Accounts & journals",
       "roles": "Authorized Books writer; Auditor for read-only review",
       "purpose": "Record reviewed manual accounting entries and inspect automatic finance journals.",
@@ -1351,7 +1392,7 @@
     },
     {
       "id": "mappings",
-      "title": "38. Maintain posting roles and reference mappings",
+      "title": "39. Maintain posting roles and reference mappings",
       "module": "Books & Reconciliation / Account mappings",
       "roles": "Authorized Books writer",
       "purpose": "Choose the approved accounts for new automatic Finance postings and retain separate master-record reference associations.",
@@ -1392,7 +1433,7 @@
     },
     {
       "id": "financial-statements",
-      "title": "39. Review the financial overview and complete statements",
+      "title": "40. Review the financial overview and complete statements",
       "module": "Books & Reconciliation / Financial statements",
       "roles": "Authorized Books reader; Auditor for read-only review",
       "purpose": "Review posted-ledger financial totals for the selected company and period, with complete exports and traceable account detail.",
@@ -1411,11 +1452,10 @@
       ],
       "result": "The reviewer has complete company-scoped posted-ledger statements and can trace balances back to source journals.",
       "notes": [
-        "These reports use posted ledger data in PHP and inclusive Asia/Manila dates. Draft operational documents are not posted income, expense or cash. Archived accounts remain in historical financial totals.",
-        "Posted sales margin and posted-ledger profit are different: the Profit & Loss also includes the other posted expense accounts. Correct source postings and opening/closing entries are still necessary; a balanced report is not a guarantee of complete accounting accuracy.",
-        "The Balance Sheet presents accumulated unclosed earnings; it does not automatically close a fiscal year or add legacy party balances. Manual opening journals affect Books but do not create customer or supplier invoice aging.",
-        "AR/AP here are ledger controls. Finance Payments & aging remains the current subsidiary document basis, not a newly created historical aging snapshot.",
-        "Cash/bank and Inventory controls include their displayed standard, current and historical account scope. Read the source note when comparing to current stock references or a bank statement."
+        "Reports use posted PHP journals and inclusive Asia/Manila dates. Drafts are excluded; archived-account history remains.",
+        "Profit & Loss includes all posted revenue and expenses, unlike sales margin. Balanced totals still require complete source postings and opening/closing entries.",
+        "Unclosed earnings on the Balance Sheet do not close a year. Opening journals do not create invoice aging; Finance aging uses its posted subsidiary documents.",
+        "Read the displayed account scope and source period before comparing Inventory controls, current stock references or bank values."
       ],
       "connections": {
         "Comes from": "Posted Finance transactions, manual journals and reviewed opening balances",
@@ -1446,7 +1486,7 @@
     },
     {
       "id": "cash-flow-classification",
-      "title": "40. Designate cash accounts and classify posted movements",
+      "title": "41. Designate cash accounts and classify posted movements",
       "module": "Books & Reconciliation / Cash flow classification",
       "roles": "Authorized Books writer; Auditor for read-only review",
       "purpose": "Identify the actual cash/bank reporting scope and classify cash movements without changing their original journals.",
@@ -1466,10 +1506,8 @@
       ],
       "result": "Cash/bank designations and signed cash-flow classifications are retained as audited versions, with the posted journal unchanged.",
       "notes": [
-        "Existing cash entries begin Unclassified. Do not choose a category merely to remove a warning; use the underlying financial evidence.",
-        "Saving a correction appends a version. Earlier classifications and original journals are retained; this action does not change the bank balance or execute a payment.",
-        "The report uses the current cash-designation set for its chosen period. Changing that set changes opening/closing cash scope, not journal history. Previous BANK_CASH posting-role designations remain until explicitly changed.",
-        "Bank reconciliation and cash-flow classification serve different purposes: matching a bank statement does not classify its movements automatically."
+        "Classify Unclassified cash entries from evidence. Corrections append history; journals and bank balances stay unchanged.",
+        "Cash designations set report scope; old BANK_CASH designations remain until changed. Bank matching is separate from classification."
       ],
       "connections": {
         "Comes from": "Posted cash/bank journal entries and Finance's classification evidence",
@@ -1488,7 +1526,7 @@
     },
     {
       "id": "cash-flow-report",
-      "title": "41. Review Cash Flow and resolve classification exceptions",
+      "title": "42. Review Cash Flow and resolve classification exceptions",
       "module": "Books & Reconciliation / Financial statements / Cash Flow",
       "roles": "Authorized Books reader; Books writer for classification corrections",
       "purpose": "Explain the change from opening to closing cash while keeping incomplete or unmatched classifications visible.",
@@ -1523,7 +1561,7 @@
     },
     {
       "id": "inventory-reconciliation",
-      "title": "42. Reconcile stock references with Books Inventory",
+      "title": "43. Reconcile stock references with Books Inventory",
       "module": "Books & Reconciliation / Inventory reconciliation",
       "roles": "User with both Books and Finance read access; Auditor where permitted",
       "purpose": "Investigate the difference between current physical stock references and posted Inventory controls without automatically changing either source.",
@@ -1559,7 +1597,7 @@
     },
     {
       "id": "bank-reconciliation",
-      "title": "43. Import and reconcile the bank statement",
+      "title": "44. Import and reconcile the bank statement",
       "module": "Books & Reconciliation / Bank reconciliation",
       "roles": "Authorized Books writer/approver",
       "purpose": "Match bank statement transactions to the posted accounting entries and verify the closing balance.",
@@ -1593,7 +1631,7 @@
     },
     {
       "id": "audit",
-      "title": "44. Review the audit history",
+      "title": "45. Review the audit history",
       "module": "Books & Reconciliation / Audit log",
       "roles": "Authorized Books/Auditor reader",
       "purpose": "Trace who performed a controlled action, in which company and against which record.",
@@ -1625,7 +1663,7 @@
     },
     {
       "id": "device-service",
-      "title": "45. Register delivered devices and schedule service",
+      "title": "46. Register delivered devices and schedule service",
       "module": "Medical Device Service",
       "roles": "Authorized service operator",
       "purpose": "Track delivered serials, warranty dates and planned maintenance or repairs after sale.",
@@ -1663,7 +1701,7 @@
     },
     {
       "id": "executive-reports",
-      "title": "46. Use financial overview, alerts, forecasts and 11 reports",
+      "title": "47. Use financial overview, alerts, forecasts and 11 reports",
       "module": "Executive Dashboard",
       "roles": "Authorized executive/report reader; available reports depend on role",
       "purpose": "Review operational exceptions and export management information from the same saved workflows.",
@@ -1702,7 +1740,7 @@
     },
     {
       "id": "executive-ai-ocr",
-      "title": "47. Ask the executive assistant and review invoice OCR",
+      "title": "48. Ask the executive assistant and review invoice OCR",
       "module": "Executive AI & Invoice OCR",
       "roles": "Authorized AI user with underlying report permissions; OCR also needs AI Docs access",
       "purpose": "Ask questions about permitted company reports and extract invoice details for human review.",
@@ -1735,7 +1773,7 @@
     },
     {
       "id": "payroll-start",
-      "title": "48. Start the separate payroll workflow",
+      "title": "49. Start the separate payroll workflow",
       "module": "Payroll Engine / Dashboard Overview",
       "roles": "Authorized payroll user",
       "purpose": "Prepare employee and attendance records before computing payroll; this workflow runs independently of sales Finance and Books.",
@@ -1744,21 +1782,21 @@
         "Restrict payroll access to staff who should see personnel and salary information."
       ],
       "steps": [
-        "Open Payroll Engine from the company workspace and confirm the organization name.",
-        "On Dashboard Overview, review Total Employees, Total Net Processed and Shift Logs to understand the current saved records.",
-        "Review Current Default Shift. In the attendance configuration area, inspect Office In and Office Out before changing a company shift setting.",
-        "Follow the setup order: Register New employee, confirm the employee's Pay Profile, enter and Save Attendance, then Compute Payroll.",
-        "After saving payroll, use the saved payroll ledger for payslips, tax review and Summary Reports.",
-        "Use Gateway to return to the company workspace and Logout when finished."
+        "Open Payroll from the selected company workspace and confirm the organization name.",
+        "On Dashboard Overview, review Total Employees, Total Net Processed and Shift Logs. These cards summarize saved records.",
+        "Open Payroll Setup to review the usual working weekdays and overtime method. Use Company Payroll Defaults from the dashboard as a shortcut when shown.",
+        "Follow the setup order: save company defaults, register the employee with agreed pay setup, enter or import attendance, review Compute Payroll, then save the payroll.",
+        "After saving, use the saved payroll ledger for payslips, Tax Reports and Summary Reports.",
+        "Use Gateway to return to the workspace and Logout when finished."
       ],
       "result": "Payroll staff follow a repeatable sequence based on saved employee rules and attendance.",
       "notes": [
-        "The employee's pay profile controls required paid days and overtime basis. Attendance date count alone does not define the payroll divisor.",
-        "Payroll figures and statutory deduction fields remain a separate workflow; they are not automatically posted into the new customer/supplier Finance ledgers."
+        "Payroll setup is saved once and reused. The wage comes from Employee Details; attendance does not infer or change an agreed daily rate.",
+        "Payroll runs independently from customer/supplier Finance and Books. Saving payroll does not automatically create operational Books journals."
       ],
       "connections": {
         "Comes from": "Company payroll policy and authorized payroll access",
-        "Next module": "Employee registration and saved pay profile"
+        "Next module": "Company payroll defaults, then employee details and agreed pay setup"
       },
       "screenshots": [
         {
@@ -1768,63 +1806,100 @@
       ]
     },
     {
+      "id": "company-payroll-defaults",
+      "title": "50. Save company payroll defaults",
+      "module": "Payroll / Payroll Setup",
+      "roles": "Authorized payroll user",
+      "purpose": "Save the company's usual working weekdays and overtime method once, then reuse them for employees who inherit company rules.",
+      "before": [
+        "Confirm the agreed working schedule and overtime method with the person responsible for payroll."
+      ],
+      "steps": [
+        "Open Payroll Setup in the payroll menu, or Company Payroll Defaults from Dashboard Overview.",
+        "Under Scheduled working weekdays, select the days normally worked. Other weekdays are treated as rest days.",
+        "Choose Overtime method: Excel cutoff balance or Daily overtime and separate shortfalls.",
+        "With Excel cutoff balance, ordinary paid hours are balanced against the ordinary cutoff target; excess hours earn 125% and shortages use the ordinary hourly rate. With Daily overtime, ordinary daily overtime and shortfalls are kept separate.",
+        "Select Save company defaults and wait for confirmation. Check the counts of employees using company defaults and employees with individual rules.",
+        "Set each employee's agreed wage separately in Employee Details. Choose Individual employee rules there only when an employee has a different agreed schedule or overtime method."
+      ],
+      "result": "Employees using company defaults automatically reuse the saved schedule and overtime method while retaining their individual wages.",
+      "notes": [
+        "Changing company defaults does not change an employee's agreed wage or an existing individual agreement.",
+        "Rest-day work is separate: 130% for the first eight hours and 169% for additional hours. A Sunday selected as a scheduled working day is an ordinary workday.",
+        "The company defaults screen does not supply a daily wage. If a wage is missing, save the agreed wage in Employee Details before final payroll saving."
+      ],
+      "connections": {
+        "Comes from": "Approved company payroll rules",
+        "Next module": "Register or maintain each employee's identity and pay setup"
+      },
+      "screenshots": [
+        {
+          "id": "76-company-payroll-defaults",
+          "caption": "Select working weekdays and the ordinary overtime method, then save company defaults."
+        }
+      ]
+    },
+    {
       "id": "employee-register",
-      "title": "49. Register and maintain employee records",
+      "title": "51. Register and maintain employee records",
       "module": "Payroll Engine / Register New and Directory List",
       "roles": "Authorized payroll user",
-      "purpose": "Create the employee identity, salary reference and deduction details before attendance/payroll entry.",
+      "purpose": "Save employee identity, agreed wage and deduction references together before attendance and payroll.",
       "before": [
         "Prepare the employee's verified personnel information and agreed salary details."
       ],
       "steps": [
-        "Select Register New. Enter Employee ID, First Name, optional Middle Name and Last Name.",
-        "Complete Birth Date, Civil Status and Complete Address.",
-        "Enter Base Salary per Cutoff (₱), Employment Status and optional Bank Account No. Use the employee's agreed amount rather than copying another person's rate.",
-        "Enter any actual Cash Advance Balance, Advance Deduct/Cutoff, Company Loan Balance and Loan Deduct/Cutoff.",
-        "Complete available TIN, SSS Number, PhilHealth and Pag-IBIG identifiers, then save the employee.",
-        "Open Directory List to locate the employee. Use Edit to maintain details and save the employee's separate Pay Profile before the first final payroll."
+        "Select Register New. Enter Employee ID, First Name, optional Middle Name and Last Name. Use the personnel ID that will appear in biometric exports.",
+        "Complete Birth Date, Civil Status, Complete Address and Employment Status. Add the Bank Account No. and available statutory identifiers where appropriate.",
+        "Enter verified Cash Advance Balance, Advance Deduct/Cutoff, Company Loan Balance and Loan Deduct/Cutoff when applicable.",
+        "In Pay setup, choose Fixed daily rate or Fixed cutoff salary. Enter the agreed daily wage, or the agreed cutoff salary and salary divisor. Do not derive the wage from the number of days attended.",
+        "Choose Use company defaults for the usual schedule and overtime method, or save Individual employee rules for an approved exception.",
+        "Select Save Employee & Pay Setup. To maintain an existing employee, open Directory List, find the employee and select Employee Details. Scroll within the dialog to reach Pay setup and use the same Save Employee & Pay Setup button."
       ],
-      "result": "The employee can be selected in attendance and payroll for the same company.",
+      "result": "The employee's identity and agreed pay setup are saved together and available in the selected company's attendance and payroll screens.",
       "notes": [
-        "Employee identifiers, bank details and statutory numbers are sensitive personnel information; share only with authorized staff.",
-        "The salary field and the saved pay profile must describe the same agreed pay basis. A missing profile blocks final payroll saving until configured."
+        "Employee, bank, wage and statutory information is sensitive. Limit access and sharing to approved payroll staff.",
+        "A saved daily wage fills automatically next time the employee is opened. An empty daily-rate field needs a verified agreed wage saved once; company defaults do not guess it from an old cutoff salary.",
+        "Employee Details has a scrollable form with Save Employee & Pay Setup at the bottom. Check the success message before proceeding."
       ],
       "connections": {
         "Comes from": "Verified employee/personnel and salary information",
-        "Next module": "One-time Pay Profile and saved attendance"
+        "Next module": "Verify saved pay setup, then save or import attendance"
       },
       "screenshots": [
         {
           "id": "54-register-employee",
-          "caption": "Enter personnel, salary, loan and statutory details."
+          "caption": "Register the employee and save the agreed pay setup in the same form."
         },
         {
           "id": "53-employee-directory",
-          "caption": "Locate the employee and maintain their saved record."
+          "caption": "Find the employee in Directory List and choose Employee Details for later changes."
         }
       ]
     },
     {
       "id": "pay-profile",
-      "title": "50. Save each employee's agreed pay rules once",
-      "module": "Payroll Engine / Compute Salary / Pay profile",
+      "title": "52. Save each employee's agreed pay rules once",
+      "module": "Payroll / Directory List / Employee Details / Pay setup",
       "roles": "Authorized payroll user",
-      "purpose": "Store the rule that automatically supplies rates, required paid days and overtime treatment in future cutoffs.",
+      "purpose": "Keep the agreed wage and attendance calculation rules in one saved employee setup so future payrolls load them automatically.",
       "before": [
         "Register the employee and confirm their agreed pay basis, divisor and working-day schedule."
       ],
       "steps": [
-        "Open Compute Payroll and select Compute Salary for the employee. Expand One-time pay profile setup required or Pay profile · saved rules.",
-        "Choose Overtime calculation. Excel cutoff balance (default) compares total cutoff hours with the required cutoff total. Daily overtime and separate shortfalls is an explicit alternative.",
-        "Choose Pay basis: Fixed cutoff salary or Fixed daily rate.",
-        "For fixed cutoff salary, enter Rate divisor in days. Required paid days use the same fixed divisor. For daily pay, enter Daily rate and choose working weekdays or a fixed number per cutoff.",
-        "When scheduled weekdays are used, tick the agreed working days. When fixed days are used, enter the agreed Paid days per cutoff.",
-        "Select Save Pay Profile. Wait for confirmation and Refresh Preview before reviewing payroll."
+        "Open Directory List and select Employee Details beside the intended employee. Scroll down to Pay setup.",
+        "Choose Fixed daily rate for a daily-wage agreement. Enter Agreed daily rate once. Scheduled paid days then follow the selected cutoff and saved working weekdays unless an approved advanced exception is used.",
+        "Choose Fixed cutoff salary for an agreed cutoff amount. Enter Agreed cutoff salary and Agreed salary divisor (days). The divisor sets the daily and hourly rates; it is not inferred from attendance.",
+        "Under Schedule and overtime rules, select Use company defaults or Individual employee rules. Individual rules expose the working weekdays and overtime method in Advanced employee exceptions.",
+        "Review any fixed paid-day exception carefully. When absence protection is not enabled, missing ordinary attendance can still produce a shortage deduction under a fixed cutoff salary.",
+        "Select Save Employee & Pay Setup. Open Compute Payroll and select Compute Salary to review the saved rules. The compute summary is read-only; use Open Employee Details if an agreement needs changing."
       ],
-      "result": "Future payroll cutoffs reuse the saved rules instead of requiring the same divisor to be entered repeatedly.",
+      "result": "Future cutoffs load the employee's saved wage and effective rules without asking payroll staff to re-enter the rate.",
       "notes": [
-        "Confirm the prefilled values against the employee agreement; a prefilled 14-day divisor is not proof that 14 is correct for every employee.",
-        "Excel cutoff balance uses 125% for hours above the required total and the normal hourly rate for a shortage. Calculations retain precision until currency amounts are rounded to cents."
+        "Confirm the divisor against the employee agreement. A default or previously saved number does not prove the correct divisor for a different employee.",
+        "For example, a cutoff salary of PHP 20,000 with a 15-day divisor calculates the daily rate as PHP 1,333.33 and the hourly display as PHP 166.67. The calculation retains full precision before currency rounding.",
+        "Company defaults supply schedule and overtime rules only. They never replace each employee's agreed wage.",
+        "Ordinary overtime uses 125%; rest-day work uses its separate saved schedule treatment. Matching an external spreadsheet requires matching the input times, break treatment and rules, not only its final total."
       ],
       "connections": {
         "Comes from": "Agreed employee salary and schedule",
@@ -1833,32 +1908,82 @@
       "screenshots": [
         {
           "id": "56-pay-profile",
-          "caption": "Confirm pay basis, fixed divisor or weekdays, and overtime method before saving the profile."
+          "caption": "Pay setup is inside Employee Details and is saved with the employee record."
+        },
+        {
+          "id": "77-employee-daily-pay",
+          "caption": "For a daily-wage employee, save the agreed daily rate once and choose company or individual rules."
+        }
+      ]
+    },
+    {
+      "id": "fixed-salary",
+      "title": "53. Protect selected fixed salaries from absent-day deductions",
+      "module": "Payroll / Employee Details / Pay setup",
+      "roles": "Authorized payroll user",
+      "purpose": "Keep the agreed cutoff basic salary for selected employees even when fewer days are worked, while retaining worked-day time deductions and the usual other deductions.",
+      "before": [
+        "Confirm which employees have this agreed salary treatment. It is not enabled automatically for everyone."
+      ],
+      "steps": [
+        "Open Directory List, select the intended employee's Employee Details and scroll to Pay setup.",
+        "Choose Fixed cutoff salary. Enter the agreed cutoff amount, for example PHP 20,000, and the agreed salary divisor, for example 15 days.",
+        "Enable Keep full cutoff salary when days are absent. Keep the correct schedule and overtime method, then select Save Employee & Pay Setup.",
+        "Open Compute Payroll, select the intended cutoff and choose Compute Salary. Wait for Server confirmed. Check the fixed-salary message, Credited Attendance Dates and Worked-day Attendance Target.",
+        "For 12 complete ordinary workdays, the example retains PHP 20,000 basic pay. With one unoffset hour short on a worked day, the time deduction is PHP 166.67 and gross pay is PHP 19,833.33 before other adjustments.",
+        "Review overtime, rest-day work, tax, contributions, loans and other deductions as usual, then save the reviewed payroll. Clear the option in Employee Details only when the employee's agreed treatment changes."
+      ],
+      "result": "Selected employees automatically retain their agreed cutoff basic salary while their worked-day time treatment and usual deductions continue.",
+      "notes": [
+        "The option starts unchecked for new and existing employees. Other employees keep their existing attendance-based calculation.",
+        "Blank dates, incomplete punches and unpaid-leave-only dates do not reduce basic salary under this explicit exception. Review missing punches before saving; the system does not invent completed work sessions. With no complete attendance, the preview warns that this saved policy still pays basic salary.",
+        "The divisor determines the wage rate. The Worked-day Attendance Target determines the comparison for attendance deductions and ordinary overtime; the preview explains both figures.",
+        "Excel cutoff balance can offset short days with extra ordinary hours within the cutoff. Daily overtime and separate shortfalls keeps those amounts separate. Both retain separate rest-day pay.",
+        "This setting applies to future previews and new saved payrolls. Existing saved payroll records keep their saved amounts."
+      ],
+      "connections": {
+        "Comes from": "An approved fixed-salary employee agreement",
+        "Next module": "Attendance review and server-confirmed payroll preview"
+      },
+      "screenshots": [
+        {
+          "id": "78-employee-fixed-salary",
+          "caption": "Enable the full-cutoff-salary option only for the selected employee and save the agreed amount and divisor."
+        },
+        {
+          "id": "79-fixed-salary-preview",
+          "caption": "The confirmed preview separates the salary divisor from the worked-day attendance target."
+        },
+        {
+          "id": "87-mobile-payroll",
+          "caption": "The payroll dialog remains scrollable on mobile so the full calculation and save controls can be reviewed."
         }
       ]
     },
     {
       "id": "attendance",
-      "title": "51. Enter the cutoff attendance and save once",
+      "title": "54. Enter the cutoff attendance and save once",
       "module": "Payroll Engine / Log Attendance",
       "roles": "Authorized payroll/attendance user",
-      "purpose": "Enter minute-precision work or leave records for the selected employee and cutoff.",
+      "purpose": "Enter or correct minute-level work and leave sessions for the selected employee and cutoff.",
       "before": [
         "Choose the correct employee, company, cutoff period and cutoff end month.",
         "Prepare the actual time records; no seconds are required or supported in the entry fields."
       ],
       "steps": [
-        "Select Log Attendance. Search and select Employee, then choose Cutoff period and Cutoff end month. For example, October with 26th–10th means September 26 through October 10.",
-        "Enter Time In and Time Out in h:mm AM/PM or HH:mm. Check AM/PM carefully; an earlier clock-out can indicate Ends next day.",
-        "Use Work, Paid leave or Unpaid leave as appropriate. Leave dates with no record blank; blank rows are not automatically leave.",
-        "Select + Add Session when another real session belongs on the same attendance date. Enter moves down the same time column; Tab moves between cells.",
-        "Review changed rows and select Save Attendance. Unsaved/Pending rows are not confirmed totals. Correct any row errors shown.",
-        "Use Check saved status / Refresh to confirm a save, or Reset Unsaved Changes to discard local edits. Inspect Total paid hours and Daily regular / Daily overtime totals after saving."
+        "Select Log Attendance. Search and select Employee, then choose Cutoff period and Cutoff end month. October with 26th-10th means September 26 through October 10.",
+        "Enter Time In and Time Out as h:mm AM/PM or HH:mm. For faster manual entry, type 820 and leave the field: Time In becomes 8:20 AM and Time Out becomes 8:20 PM.",
+        "Use explicit AM/PM when the column default is not intended: 120 PM is a 1:20 PM arrival; 820 AM is an 8:20 AM departure. A colon time such as 08:20 remains 8:20 AM in either column. Seconds and mixed values such as 20:26 PM are invalid.",
+        "Choose Work, Paid leave or Unpaid leave as appropriate. Leave dates without a record blank; blank dates are not automatically leave.",
+        "Select + Add Session for another real IN/OUT pair on the same attendance date. Check Ends next day for a real overnight session. Enter moves down the same time column and Tab moves between fields.",
+        "Review changed rows and choose Save Attendance. Unsaved/Pending rows are not confirmed totals. Correct invalid manually typed rows; imported missing punches can remain blank without manual completion.",
+        "Use Check saved status / Refresh to confirm saved data, or Reset Unsaved Changes to discard local edits. Review Total paid hours, Daily regular and Daily overtime after saving."
       ],
       "result": "Saved attendance sessions become the authoritative input for payroll preview.",
       "notes": [
-        "Daily Regular/Overtime columns can differ from payroll's Excel cutoff-balance overtime because payroll applies the saved cutoff rule.",
-        "The configured lunch overlap is deducted from eligible work time; a short session outside the lunch period does not automatically lose one hour. Compare the same inputs and rules when reconciling Excel."
+        "Daily Regular/Overtime columns can differ from payroll because payroll applies the saved cutoff method.",
+        "One automatic unpaid hour is shared per workday. Scheduled internal gaps count: a 60-minute gap means no extra automatic hour; a 30-minute gap leaves 30 minutes. Do not deduct another hour per session.",
+        "Recorded break overrides take priority. Continuous sessions outside lunch still use the automatic rule; days of one hour or less have no automatic break."
       ],
       "connections": {
         "Comes from": "Verified clock-in/out and leave records",
@@ -1867,32 +1992,121 @@
       "screenshots": [
         {
           "id": "55-attendance-grid",
-          "caption": "Select the cutoff, enter minute-level times and confirm Save Attendance."
+          "caption": "Choose the employee and cutoff, enter minute-level attendance and save reviewed local changes."
+        },
+        {
+          "id": "82-attendance-sessions",
+          "caption": "Multiple IN/OUT pairs appear as separate sessions on the same date; incomplete imported punches stay blank."
+        }
+      ]
+    },
+    {
+      "id": "biometrics-import",
+      "title": "55. Import biometrics and reupload corrected attendance",
+      "module": "Payroll / Log Attendance / Import biometrics",
+      "roles": "Authorized payroll or attendance user",
+      "purpose": "Match biometric personnel IDs to employees, create each real daily session and automatically replace represented employee dates when a corrected file is uploaded.",
+      "before": [
+        "Register each employee's correct Employee ID in the selected company. Prepare the biometric .xls, .xlsx or .csv export.",
+        "Save or discard any unsaved attendance edits before using the importer. Use a complete export for each employee/date being corrected."
+      ],
+      "steps": [
+        "Open Log Attendance in the correct company. In Import biometrics, select Choose biometrics file and select the export.",
+        "Review From and Through. Choosing the file prepares a preview; use Preview import after changing the date range or when a fresh review is needed.",
+        "Review personnel IDs and pairs. Matching uses Employee ID, date, time and IN/OUT direction, not names or departments. Seconds are dropped; stored times use minutes.",
+        "Each valid chronological IN/OUT pair becomes one session. For example, 08:00 IN, 12:00 OUT, 13:00 IN and 17:00 OUT creates two sessions. Missing IN or OUT stays blank; no date or time is guessed or carried over.",
+        "Open Review before/after changes. Check sessions kept, removed or replaced for each represented employee/date. Review unmatched IDs, malformed times and protected/conflicting dates.",
+        "Select Apply import and wait for the result. Then select the employee and cutoff in the grid and confirm the saved sessions using Check saved status / Refresh when needed.",
+        "When the source export is corrected, choose the revised file again and repeat the preview and Apply import. Matching represented employee dates update automatically; there is no append/overwrite mode selector.",
+        "Refresh Compute Payroll for a new calculation after importing. Existing saved payrolls keep their amounts; review processed-payroll corrections separately."
+      ],
+      "result": "Saved sessions match the reviewed employee/date data in the export, including blank missing punches and multiple sessions.",
+      "notes": [
+        "Reupload a complete employee/day export: omitted pairs on represented dates may be removed. Check Before/After.",
+        "Dates/employees absent from the file, other companies and invalid source groups are not cleared. Exact repeats do not duplicate sessions.",
+        "Leave, changed explicit break exceptions and neighboring overnight conflicts can be held. Ask payroll staff to review the source evidence.",
+        "Changed records or IDs require a fresh preview. If results are uncertain, check the saved grid before retrying."
+      ],
+      "connections": {
+        "Comes from": "Verified personnel IDs and biometric export",
+        "Next module": "Saved attendance review, then refreshed payroll preview"
+      },
+      "screenshots": [
+        {
+          "id": "80-biometrics-import",
+          "caption": "Choose the export in the correct company and review the import date range."
+        },
+        {
+          "id": "81-biometrics-preview",
+          "caption": "Review matched employee dates, complete pairs, missing punches and before/after changes."
+        },
+        {
+          "id": "86-biometrics-reupload-result",
+          "caption": "The corrected export replaces the missing-punch dates with complete sessions and preserves exact matches."
+        }
+      ]
+    },
+    {
+      "id": "remove-attendance-session",
+      "title": "56. Remove an incorrect attendance session",
+      "module": "Payroll / Log Attendance",
+      "roles": "Authorized payroll or attendance user",
+      "purpose": "Remove one incorrect session while preserving the employee's other daily sessions and previously saved payroll history.",
+      "before": [
+        "Select the correct company, employee and cutoff. Identify the exact session by date and time."
+      ],
+      "steps": [
+        "Find the unwanted session in Log Attendance and choose Remove session beside that row.",
+        "An unsaved added or typed row disappears locally and sends no deletion request. Save any remaining intended attendance entries separately.",
+        "For a saved session, read the confirmation showing the employee, date and original times. Confirm only if that is the row to remove. Unsaved edits on that selected row are discarded; drafts on other rows stay intact.",
+        "Wait for Session removed and confirmed. Saved-session removal is immediate and does not need a second Save Attendance action. Other sessions retain their clocks and the totals refresh.",
+        "If the last session on the date is removed, the date remains as a blank row. Review the remaining attendance and refresh a new payroll preview when needed.",
+        "If removal is refused because the row changed, refresh and review the current record. If the result is unconfirmed, use Check saved status / Refresh before making further attendance changes."
+      ],
+      "result": "The selected session is removed and the remaining saved attendance is confirmed.",
+      "notes": [
+        "Existing saved payroll amounts are not recalculated by deleting attendance. Review any processed payroll correction separately.",
+        "A later biometric reupload can add the removed pair again if it is still present in the source export. Correct the source export when the session should remain absent."
+      ],
+      "connections": {
+        "Comes from": "Review of an incorrect local or saved session",
+        "Next module": "Confirmed attendance totals and refreshed payroll preview"
+      },
+      "screenshots": [
+        {
+          "id": "82-attendance-sessions",
+          "caption": "Use the Remove session action on the exact unwanted row."
+        },
+        {
+          "id": "83-remove-session-confirmation",
+          "caption": "After confirming a saved-session removal, check the success message and the remaining daily sessions."
         }
       ]
     },
     {
       "id": "compute-payroll",
-      "title": "52. Review deductions and save payroll",
+      "title": "57. Review deductions and save payroll",
       "module": "Payroll Engine / Compute Payroll",
       "roles": "Authorized payroll user",
       "purpose": "Calculate the selected cutoff from saved attendance and the employee's saved pay profile.",
       "before": [
-        "Save the employee's pay profile and all attendance for the intended cutoff.",
-        "Prepare approved contribution, loan, cash-advance and other deduction amounts."
+        "Save the employee's agreed pay setup and confirm attendance for the intended cutoff. Imported missing punches may remain blank; review what they mean before approving pay.",
+        "Prepare approved adjustments, contribution, loan, cash-advance and other deduction amounts."
       ],
       "steps": [
-        "Open Compute Payroll and choose Payroll cutoff and Cutoff end month. Select Compute Salary for the intended employee.",
-        "Wait for Server confirmed. Use Refresh Preview if attendance or profile changes were just saved. Review worked dates, leave counts and saved sessions.",
-        "Check Required Paid Days, Logged Hours, OT Hours, Rate per Day, Rate per Hour and Required Hours against the agreed profile.",
-        "Enter approved Govt Adj (±) and deductions such as Cash Advance, Company Loan, SSS, Pag-IBIG, PhilHealth and the applicable loan fields.",
-        "Use Declared Salary / Apply BIR Tax according to the employee's approved treatment. Review Gross Pay, withholding tax where applied, Total Deductions and Final Net Pay.",
-        "Select Close & Save. Confirm the saved payroll in the payroll ledger before printing or processing another record for the same cutoff."
+        "Open Compute Payroll and choose Payroll cutoff and Cutoff end month. Select Compute Salary beside the intended employee.",
+        "Wait for Server confirmed. Use Refresh Preview after saving employee rules or attendance. Review worked dates, paid/unpaid leave and saved session counts.",
+        "Review the read-only wage summary, Required Paid Days, Ordinary Cutoff Hours, Ordinary OT Hours, rates, breaks and required hours. Use Open Employee Details if the agreed wage or rule needs changing.",
+        "For an absence-protected fixed salary, review Credited Attendance Dates and Worked-day Attendance Target separately from the salary divisor. Verify the fixed-salary message and inspect any no-complete-attendance warning.",
+        "Review rest-day hours and their separately listed earnings. Enter approved Govt Adj and deductions such as Cash Advance, Company Loan, SSS, Pag-IBIG, PhilHealth and applicable loan fields.",
+        "Use Declared Salary / Apply BIR Tax according to the employee's approved treatment. Check Gross Pay, withholding tax when applied, Total Deductions and Final Net Pay.",
+        "Select Close & Save, then verify the saved payroll ledger before printing or processing the same cutoff again."
       ],
       "result": "The saved payroll retains its confirmed hours, earnings, deductions and net pay for reporting.",
       "notes": [
-        "A matching Excel result requires matching cutoff, time precision, breaks, rates/divisor, overtime basis, adjustments and deductions. Matching a total alone does not verify every source entry.",
-        "If a save is uncertain, inspect the saved payroll ledger before retrying. Do not create a second payroll simply because a response was delayed."
+        "To reconcile Excel, match source punches, minute precision, breaks, wage/divisor, schedule, overtime method, adjustments and deductions. Do not force a target total.",
+        "New previews use current saved inputs. Saved payrolls and payslips retain their original snapshot.",
+        "If a save is uncertain, check the saved ledger before retrying; a delayed response does not prove failure."
       ],
       "connections": {
         "Comes from": "Saved profile, saved attendance and approved deductions",
@@ -1907,7 +2121,7 @@
     },
     {
       "id": "payslip",
-      "title": "53. Print payslips and export saved payrolls",
+      "title": "58. Print payslips and export saved payrolls",
       "module": "Payroll Engine / Saved payroll ledger",
       "roles": "Authorized payroll user",
       "purpose": "Deliver the saved calculation to the employee and prepare reviewed payroll records for sharing.",
@@ -1940,7 +2154,7 @@
     },
     {
       "id": "tax-reports",
-      "title": "54. Review historical withholding tax reports",
+      "title": "59. Review historical withholding tax reports",
       "module": "Payroll Engine / Tax Reports",
       "roles": "Authorized payroll/tax reviewer",
       "purpose": "Find recorded withholding-tax results using a consistent date basis.",
@@ -1973,7 +2187,7 @@
     },
     {
       "id": "payroll-summary",
-      "title": "55. Generate a payroll summary report",
+      "title": "60. Generate a payroll summary report",
       "module": "Payroll Engine / Summary Reports",
       "roles": "Authorized payroll user",
       "purpose": "Summarize saved payroll records for an employee or selected reporting range.",
@@ -2084,7 +2298,19 @@
     },
     {
       "term": "Pay profile",
-      "meaning": "The saved employee rule for pay basis, required paid days/divisor and overtime method."
+      "meaning": "The employee's agreed wage and rules saved in Employee Details and reused automatically in payroll. Compute Payroll shows a read-only summary."
+    },
+    {
+      "term": "Absence-protected fixed salary",
+      "meaning": "An explicit selected-employee setting that retains the agreed cutoff basic salary when fewer days are worked, while keeping worked-day time treatment and other deductions."
+    },
+    {
+      "term": "Worked-day attendance target",
+      "meaning": "The ordinary attendance comparison based on credited dates for an absence-protected fixed salary. It is shown separately from the agreed salary divisor."
+    },
+    {
+      "term": "Biometric replacement",
+      "meaning": "A reviewed reupload that updates valid matched employee dates represented by the new export, keeping missing punches blank and preserving dates outside that reviewed scope."
     }
   ],
   "checklists": [
@@ -2096,7 +2322,8 @@
         "Review optional POSTING_ROLE mappings and designate the actual cash/bank reporting accounts; retain standard defaults when no remapping is required.",
         "Create customers/categories, products, suppliers/catalog links and facilities/bins.",
         "Confirm product tracking controls and test QR labels.",
-        "Agree opening-balance treatment and employee pay profiles before live use."
+        "Agree opening-balance treatment and employee pay profiles before live use.",
+        "In the separate Payroll workflow, save company defaults, then each employee's identity and agreed pay setup before attendance and payroll."
       ]
     },
     {
@@ -2125,11 +2352,11 @@
       "title": "Every payroll cutoff",
       "items": [
         "Confirm company, employee and exact cutoff dates.",
-        "Save attendance and resolve Pending/unconfirmed records.",
-        "Confirm the saved pay profile and required paid days.",
-        "Review server-confirmed hours, adjustments and deduction amounts.",
-        "Save once and verify the payroll ledger.",
-        "Print payslip and review Tax/Summary Reports from the saved records."
+        "Confirm the saved employee pay setup and company or individual rules.",
+        "Enter attendance or preview and apply the biometric export; inspect represented-date replacements, missing punches and extra sessions.",
+        "Use Check saved status / Refresh to confirm records; remove only the specific unwanted sessions.",
+        "Review the server-confirmed payroll preview, ordinary and rest-day earnings, fixed-salary exception where selected, adjustments and deductions.",
+        "Save once, verify the payroll ledger, then print payslips and review Tax/Summary Reports."
       ]
     },
     {
@@ -2222,11 +2449,39 @@
     },
     {
       "problem": "Payroll differs from Excel",
-      "resolution": "Compare the same minute-level times, cutoff dates, lunch/shift settings, pay basis, divisor/paid days, overtime method, adjustments and deductions. Do not compare one month or input set with another."
+      "resolution": "Compare the same minute-level source clocks, cutoff, shared automatic/recorded breaks, pay basis, salary divisor, working/rest days, overtime method, fixed-salary exception, adjustments and deductions. The daily attendance display and cutoff payroll can use different overtime views. Investigate source evidence rather than editing clocks or wages to force a total."
     },
     {
       "problem": "Save result is uncertain or network failed",
       "resolution": "Restore the connection, refresh/check saved status and inspect the relevant ledger before saving again. A delayed response does not prove that the first save failed."
+    },
+    {
+      "problem": "The agreed daily rate field is blank",
+      "resolution": "Company defaults provide schedule and overtime rules, not an employee wage. In Employee Details, save the agreed daily wage once for a daily-rate employee. For a cutoff salary, select Fixed cutoff salary and enter the amount and agreed divisor; the daily/hourly rates then calculate automatically."
+    },
+    {
+      "problem": "A biometric upload leaves an empty Time In or Time Out",
+      "resolution": "The export has a missing punch. The app deliberately leaves that side blank and does not invent a clock. Upload a corrected complete export, review the before/after preview and Apply import to update the represented date."
+    },
+    {
+      "problem": "A corrected biometric file removed a daily session",
+      "resolution": "Reupload replaces represented employee dates using the reviewed source export. A pair absent from that employee/date's new export can be removed. Recheck the complete daily export, Preview import and Before/After before applying a correction."
+    },
+    {
+      "problem": "Attendance removal is unconfirmed",
+      "resolution": "Use Check saved status / Refresh to confirm whether the selected saved row was removed. Further attendance changes remain blocked while the result is uncertain; do not repeatedly press Remove session."
+    },
+    {
+      "problem": "Fixed salary is lower than the agreed basic amount",
+      "resolution": "Check the intended employee's Fixed cutoff salary and Keep full cutoff salary when days are absent setting in Employee Details. When selected, absent dates do not reduce basic salary, but worked-day time shortfalls and other deductions still apply. Review the confirmed breakdown and the saved overtime method."
+    },
+    {
+      "problem": "A removed session returns after an upload",
+      "resolution": "The same pair is still present in the biometric export. Correct the source export and review the represented date before applying it again."
+    },
+    {
+      "problem": "A saved payslip does not change after attendance was corrected",
+      "resolution": "Saved payrolls retain their original calculation snapshot. Refresh Preview for a new calculation and have the payroll administrator review the processed record and any actual payment before an approved correction."
     }
   ],
   "connections": {
@@ -2245,7 +2500,8 @@
       "Office/warehouse quantities + existing cost references + posted Inventory controls → Inventory reconciliation → Source investigation → Finance-authorized correction only when evidenced"
     ],
     "payroll": [
-      "Employee → Saved Pay Profile → Saved attendance for cutoff → Server-confirmed payroll preview → Review adjustments/deductions → Save payroll → Payslip / Tax Report / Summary Report"
+      "Company payroll defaults → Employee Details and agreed wage → Saved manual or imported attendance for cutoff → Server-confirmed payroll preview → Review ordinary/rest-day earnings and adjustments/deductions → Save payroll → Payslip / Tax Report / Summary Report",
+      "Correct biometric export → Preview represented employee/date changes → Apply import → Confirm saved sessions and blanks → Refresh a new payroll preview; previously saved payroll history remains unchanged"
     ]
   }
 }

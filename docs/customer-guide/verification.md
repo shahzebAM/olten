@@ -1,39 +1,38 @@
-# User manual and Payroll presentation update
+# Complete customer manual update
 
-Manual edition:26 October2026. Verification finalized:27 October2026 (Asia/Manila).
+Edition: 7 November 2026 (Asia/Manila). Application reference: `0f1e1a5efb5325b6461f850575d11a049ca06a3f`.
 
-The user explicitly authorized Payroll's QuickBooks-inspired appearance after the earlier UI freeze. This update changes presentation only: charcoal navigation, green actions/focus states, neutral cards, compact tables/forms and modal toolbars. The payroll route stays in its existing module. All event handlers, API requests, formulas, displayed text and financial expressions remain unchanged. Screen-only CSS excludes the payslip and summary print/export templates.
+The customer PDF contains **165 pages, 60 numbered tasks and 87 freshly captured application screenshots**. It retains every previous chapter ID and adds company menu customization, company payroll defaults, selected fixed salaries, biometric imports/reuploads and session removal. All screenshots were refreshed from the current application, including customer/catalog, OS/PO, receiving, warehouse, delivery, Finance, Books, executive, device-service and payroll screens.
 
-The complete customer handbook now contains **150 pages,55 chapters and75 actual application screenshots**, with clickable contents/bookmarks, numbered steps, prerequisites, expected results and module handoffs. All51 previous chapter IDs remain; four Books chapters cover complete financial statements, cash designation/classification, Cash Flow exceptions and inventory reconciliation. Posting-role setup, memo retries, account archival, source-account settlement, navigation and troubleshooting were updated. The separate payroll sequence is retained, with refreshed screenshots for its dashboard, directory, registration, pay profile, attendance, computation, payslip, tax and summary screens.
+## What changed
 
-The cover uses the current charcoal/green palette. Four workflow maps show setup/purchasing/receiving, reservation-to-delivery/invoicing/payment, supporting modules/payroll, and accounting review. Repeated one-line continuation pages were corrected before delivery. Loading-state captures were replaced with completed data views, and the landed-cost caption now accurately describes the displayed final record.
+- Preserved the setup order: company/access, accounts, master records, customer demand, procurement/import, receipt/QC, bins, reservation, delivery/POD, invoicing, payments and reporting.
+- Retained four connection maps and the explicit action-to-handoff table. Payroll remains its own employee, attendance, payroll and payslip workflow.
+- Moved pay-setup instructions to Employee Details and documented read-only payroll computation, inherited company defaults and individual exceptions.
+- Added selected fixed-salary setup and the PHP 20,000 / 15-day example, worked-day time treatment, separate attendance target and unchanged other deductions.
+- Added personnel-ID matching, discarded seconds/departments, missing-punch blanks, multiple daily sessions, automatic reviewed replacement on reupload, compact manual entry and confirmed session removal.
+- Retained Super Admin-only account deletion/archive/restore, shared menu editing, concurrent document-number suggestions, posting roles, complete statements, cash-flow classification, inventory reference comparison and audit controls.
+- Reviewed every current screenshot caption. The stock detail reference describes the actual warehouse-quantity hover breakdown. An already received GRN example explicitly says not to receive it again. The removal screenshot shows the confirmed saved result.
 
-The handbook PDF is explicitly marked binary in `.gitattributes` so Git does not treat its ASCII-encoded PDF streams as source text or normalize their line endings. The global PDF text-diff setting was not changed.
-
-## Validation actually performed
+## Verification performed
 
 | Check | Result |
 | --- | --- |
-| `frontend: node --test tests/*.test.mjs` | **51 passed**, zero failures/skips. |
-| `backend: node --max-old-space-size=4096 node_modules/jest/bin/jest.js --runInBand src/employees` | **8 suites /221 tests passed**. |
-| `frontend: npx tsc -b` | Passed. |
-| `frontend: npm run build` | Passed; existing bundle-size warning retained. |
-| Payroll source fingerprint | Matches immutable pre-redesign commit `8033924cca89a39ac99e7331cad6d4917924fd4f` after excluding only CSS import and JSX class attributes. Newline normalization avoids Windows CRLF false differences. |
-| Payslip and report JSX fingerprints | Both match the immutable baseline including their classes/markup. Existing protected calculator/attendance/profile/schema hash tests also pass. No payroll rebaseline was made. |
-| Whole frontend ESLint | Still **241 errors /7 warnings**, identical to the preceding report. Payroll remains62 existing errors /1 warning; new presentation-test files add no violations. No suppression or unrelated cleanup was introduced. |
-| Browser | Reviewed dashboard, directory, registration, attendance, confirmed calculation preview, pay-profile panel, saved payslip, tax and summary screens. Mobile390px viewport has no document horizontal overflow; the attendance table scrolls within its container. No browser warnings/errors were observed during the checked flow. |
-| PDF build | `python docs/customer-guide/build_guide.py`:150 pages,55 chapters,75 unique screenshots, no missing images, non-draft output. Used the bundled Python runtime with ReportLab/Pillow. |
-| PDF structural/render QA | Reopened with pypdf/pdfplumber; all150 pages rendered by Poppler;62 bookmarks and212 link annotations. No text/image page-bound violations, blank text pages, missing screenshots or draft placeholders. Contact sheets and affected full pages visually reviewed. |
-| Diff review | Only the requested Payroll presentation/tests and manual package are included. The pre-existing `.agents` deletions, root `AGENTS.md`, older drafts and unrelated output are excluded. |
+| Content | 60 unique chapter IDs, all 55 previous IDs retained; sequential chapter numbers; no replacement characters. |
+| Capture completeness | 87/87 current-edition captures with source commit, capture time, screenshot file and SHA-256 in the asset manifest; every referenced JPEG reopens successfully. |
+| Capture environment | Actual current frontend and Nest backend, with an isolated loopback-only documentation database. All business/employee examples are demonstration records. No production customer data was read or changed for captures. |
+| Forms and workflows | Current roles, module labels and source workflows cross-checked. The demonstration import was previewed, applied and corrected; session removal was confirmed; new saved payroll snapshots were used for the payslip. |
+| PDF | 165 pages; all 165 rendered through Poppler; 68 bookmarks; 237 link annotations. No missing images, page-boundary violations, blank pages or draft placeholders. |
+| Visual review | All final contact sheets reviewed, with representative pages and key screenshots opened at full size. Short orphan-note pages were removed; selected-order and bin-stock captures were corrected before final build. |
+| Builder | Bundled Python/ReportLab/Pillow; Python compilation passed. The source change is documentation generation only; no application TypeScript or business rules changed. |
+| Cleanup | Owned capture browsers/API/Vite and local PostgreSQL test server stopped after use. Private QA renders remain outside the delivery package. |
 
-PDF QA scripts/logs and page PNGs are retained locally under `backend/.tmp/user-manual-20261026/` and `backend/.tmp/customer-guide/pdf-qa-delivery-20261026/`; they are not application assets. The final source and capture manifest are portable repository-relative paths. The previous PDF is backed up locally in the task's ignored temporary directory.
+## Scope
 
-## Scope and remaining limitations
+The document and reminder screenshots show the actual connection-warning state of a training workspace without external Drive credentials; captions and instructions say to confirm Drive access before uploading. They do not claim a successful external upload or AI request. AI/OCR instructions require staff verification. The manual does not claim that every payroll total automatically matches an unverified spreadsheet.
 
-Screenshots show synthetic demonstration records. The document-workspace/reminder examples explicitly show the disconnected training environment and explain its connection messages; they do not claim a completed live Drive upload. Live Drive/OAuth, external AI and customer production configuration were not exercised. New accounting screens require the matching app release, as stated in the guide.
+Application code, payroll amounts, production database contents and migrations were not changed by this documentation update. The local demonstration-only data supports the screenshots and is not a production seed.
 
-No production data, payroll calculation, database schema, migration or financial workflow was changed by this update. Git push is separate from a production release. The earlier approved accounting migrations still require their coordinated release procedure; this update does not apply them.
+## Delivery package
 
-## Files
-
-See [files.txt](files.txt) for the complete package manifest, including the four Payroll source/test files and the75 referenced screenshots. The PDF is `output/pdf/Olten_ERP_Complete_User_Guide.pdf`. Build sources are `build_guide.py` and `content.json`; `output/pdf/assets/manifest.json` maps each screenshot to its file.
+`files.txt` lists the PDF, builder, structured content, verification report, build report, capture manifest and all 87 screenshot assets. The customer deliverable is `output/pdf/Olten_ERP_Complete_User_Guide.pdf`; private capture scripts, credentials and QA page renders are excluded.

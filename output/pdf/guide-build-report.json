@@ -1,8 +1,10 @@
 {
-  "output": "D:\\olten\\output\\pdf\\Olten_ERP_Complete_User_Guide.pdf",
-  "chapters": 55,
-  "screenshots": 75,
+  "output": "C:\\Users\\Shahzeb Ali\\.codex\\worktrees\\production-release-20261028\\olten\\output\\pdf\\Olten_ERP_Complete_User_Guide.pdf",
+  "edition": "7 November 2026",
+  "chapters": 60,
+  "screenshots": 87,
+  "currentEditionScreenshots": 87,
   "missing": [],
   "draft": false,
-  "pages": 150
+  "pages": 165
 }

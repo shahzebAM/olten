@@ -1,380 +1,1339 @@
 {
-  "edition": "26 October 2026",
+  "edition": "7 November 2026",
+  "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
   "screenshots": [
     {
       "id": "01-login",
+      "path": "01-login.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:16.583Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Enter your own credentials and select Access Systems.",
-      "path": "01-login.jpg"
+      "sha256": "72ce4ffe89487f6dfa289fe077a5cadac346f8173ad9702c5a89f8e313f808d1",
+      "bytes": 73849
     },
     {
       "id": "02-company-selector",
+      "path": "02-company-selector.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:23.489Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Select the organization that owns the records you will enter.",
-      "path": "02-company-selector.jpg"
-    },
-    {
-      "id": "60-add-company",
-      "caption": "Create the company, then grant access before staff enter records.",
-      "path": "60-add-company.jpg"
-    },
-    {
-      "id": "61-approval-limits",
-      "caption": "Each company's Finance approval authority must be configured explicitly.",
-      "path": "61-approval-limits.jpg"
+      "sha256": "2d2eb68c76907d39164b99e74a36886382e107d0f6908eb56ae862ff9a071cde",
+      "bytes": 76622
     },
     {
       "id": "03-users",
+      "path": "03-users.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:24.582Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Access & Governance lists registered accounts.",
-      "path": "03-users.jpg"
+      "sha256": "a3dcba5d74b13833f31fcf152b08c1a0fb69a671781735ccd1d6df73ba12cdfa",
+      "bytes": 111432
     },
     {
       "id": "04-permissions",
+      "path": "04-permissions.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:25.152Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Assign module access and company permissions.",
-      "path": "04-permissions.jpg"
+      "sha256": "c8c5021cc08892eb3821b0418954ef9e64c39d988781e774ac969264c91393cb",
+      "bytes": 167791
     },
     {
       "id": "05-erp-roles",
+      "path": "05-erp-roles.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:25.582Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Choose ERP responsibilities and company approval limits.",
-      "path": "05-erp-roles.jpg"
-    },
-    {
-      "id": "39-chart-accounts",
-      "caption": "Initialize and review the standard chart of accounts.",
-      "path": "39-chart-accounts.jpg"
-    },
-    {
-      "id": "40-add-account",
-      "caption": "Add a custom account with the correct account type.",
-      "path": "40-add-account.jpg"
-    },
-    {
-      "id": "62-delete-custom-account",
-      "caption": "Show archived accounts to review retained accounts; only the global Super Admin can select Restore.",
-      "path": "62-delete-custom-account.jpg"
+      "sha256": "c8c5021cc08892eb3821b0418954ef9e64c39d988781e774ac969264c91393cb",
+      "bytes": 167791
     },
     {
       "id": "06-workspace",
+      "path": "06-workspace.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:29.244Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Use the company workspace, side navigation and search to reach each connected module.",
-      "path": "06-workspace.jpg"
+      "sha256": "bc415304e953e1e960556fb48659c3cd8b65e5b58062f2845b57cce28d84e757",
+      "bytes": 244805
     },
     {
       "id": "07-customers",
+      "path": "07-customers.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:08.407Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Search the directory before registering a new customer.",
-      "path": "07-customers.jpg"
+      "sha256": "54b284bddf815dcb8ac6fb8542f9ab638045736beb5fe37efb00777e7caf9f39",
+      "bytes": 160650
     },
     {
       "id": "08-customer-form",
+      "path": "08-customer-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:09.007Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Complete the customer identity and category fields.",
-      "path": "08-customer-form.jpg"
-    },
-    {
-      "id": "11-inventory-catalog",
-      "caption": "Catalog search, category filters, tier prices and stock.",
-      "path": "11-inventory-catalog.jpg"
-    },
-    {
-      "id": "12-product-form",
-      "caption": "Product identity, manual costs and category-price overrides.",
-      "path": "12-product-form.jpg"
+      "sha256": "5fd027d3f766d65932472a8ed28a3d52bfc639ce7f4c227a5b9ae99e5451763d",
+      "bytes": 103961
     },
     {
       "id": "09-suppliers",
+      "path": "09-suppliers.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:11.801Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Supplier directory, terms and assigned products.",
-      "path": "09-suppliers.jpg"
+      "sha256": "6abedf01b581719026bd5c5571042053c2f6f9af48edc2bce074066a24c6e49d",
+      "bytes": 149099
     },
     {
       "id": "10-supplier-form",
+      "path": "10-supplier-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:12.534Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Register the vendor's legal and contact details.",
-      "path": "10-supplier-form.jpg"
+      "sha256": "cfd137eae5d6b395ae12cc0946e330902695a9686bf0505643f158983dce1b3b",
+      "bytes": 114774
     },
     {
-      "id": "14-warehouses",
-      "caption": "Maintain warehouse facilities in Master Inventory.",
-      "path": "14-warehouses.jpg"
+      "id": "11-inventory-catalog",
+      "path": "11-inventory-catalog.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:16.594Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Get Template, Import Excel and Export Excel are on the catalog toolbar.",
+      "sha256": "1987533ab0e153f2b335402cf3734354cb70afb0138bbbac41d3bdc1d4524e81",
+      "bytes": 201820
     },
     {
-      "id": "30-bin-form",
-      "caption": "Create a bin using the six physical location levels.",
-      "path": "30-bin-form.jpg"
-    },
-    {
-      "id": "15-product-qr",
-      "caption": "Search products, generate missing QR records and print the required label.",
-      "path": "15-product-qr.jpg"
-    },
-    {
-      "id": "16-create-os",
-      "caption": "Separate entry example: ten Sterile Syringe 5 mL units. The main fulfillment example uses one monitor on OS-1001.",
-      "path": "16-create-os.jpg"
-    },
-    {
-      "id": "17-os-success",
-      "caption": "Separate generated example OS-1002 for ten syringes (PHP 257.60). The same approval and document controls apply to the main OS-1001 example.",
-      "path": "17-os-success.jpg"
-    },
-    {
-      "id": "19-po-generate",
-      "caption": "Select the supplier and source OS, then review the incrementing PO number.",
-      "path": "19-po-generate.jpg"
-    },
-    {
-      "id": "20-po-ledger",
-      "caption": "The ledger identifies which receiving route applies.",
-      "path": "20-po-ledger.jpg"
-    },
-    {
-      "id": "22-import-requisition",
-      "caption": "Select requests and compare recorded supplier quotations.",
-      "path": "22-import-requisition.jpg"
-    },
-    {
-      "id": "23-requisition-form",
-      "caption": "Enter purpose, needed-by date, products and requested quantities.",
-      "path": "23-requisition-form.jpg"
-    },
-    {
-      "id": "24-import-shipments",
-      "caption": "Create import files, plan shipment quantities and maintain tracking.",
-      "path": "24-import-shipments.jpg"
-    },
-    {
-      "id": "25-customs",
-      "caption": "Save cumulative clearance quantities and itemized import charges.",
-      "path": "25-customs.jpg"
-    },
-    {
-      "id": "26-grn-qc",
-      "caption": "The receipt ledger separates accepted, rejected and held quantities.",
-      "path": "26-grn-qc.jpg"
-    },
-    {
-      "id": "27-grn-form",
-      "caption": "Receive quantities and capture batch, expiry and inspection evidence.",
-      "path": "27-grn-form.jpg"
-    },
-    {
-      "id": "50-document-workspace",
-      "caption": "The document workspace offers folders, Upload, local filtering and AI document search.",
-      "path": "50-document-workspace.jpg"
-    },
-    {
-      "id": "51-document-reminders",
-      "caption": "Review the expiry reminder list and source-document actions.",
-      "path": "51-document-reminders.jpg"
-    },
-    {
-      "id": "28-import-documents",
-      "caption": "Link company-owned supporting documents to operational records.",
-      "path": "28-import-documents.jpg"
-    },
-    {
-      "id": "29-warehouse-stock",
-      "caption": "Review stock conditions and the resulting bin/batch quantities.",
-      "path": "29-warehouse-stock.jpg"
-    },
-    {
-      "id": "64-stock-placement",
-      "caption": "Unsaved placement example: choose an accepted GRN item, destination warehouse/bin and physical quantity. Confirm only after checking the goods.",
-      "path": "64-stock-placement.jpg"
-    },
-    {
-      "id": "36-landed-cost-form",
-      "caption": "Enter invoice currency, FX, allocation basis and shipment charges.",
-      "path": "36-landed-cost-form.jpg"
-    },
-    {
-      "id": "35-landed-cost",
-      "caption": "Review saved landed-cost records and their current Finance approval status.",
-      "path": "35-landed-cost.jpg"
-    },
-    {
-      "id": "34-invoices-bills",
-      "caption": "Create a draft supplier bill, review its source lines and approve posting.",
-      "path": "34-invoices-bills.jpg"
-    },
-    {
-      "id": "21-customer-fulfillment",
-      "caption": "Track reserved, incoming, delivered and remaining quantities in the unified P.O. workspace.",
-      "path": "21-customer-fulfillment.jpg"
-    },
-    {
-      "id": "18-os-ledger",
-      "caption": "The document ledger retains quotations, order slips, FOs and packing lists.",
-      "path": "18-os-ledger.jpg"
-    },
-    {
-      "id": "33-delivery-pod",
-      "caption": "Select a delivery, inspect source documents and follow the FEFO picking / POD workflow.",
-      "path": "33-delivery-pod.jpg"
-    },
-    {
-      "id": "75-memo-form",
-      "caption": "Choose the source, memo kind, amount and reason; retry unchanged content in the same open form after an uncertain response.",
-      "path": "75-memo-form.jpg"
-    },
-    {
-      "id": "38-payment-allocation",
-      "caption": "Choose the party and allocate the confirmed payment to outstanding documents.",
-      "path": "38-payment-allocation.jpg"
-    },
-    {
-      "id": "37-aging",
-      "caption": "Check the balance remaining after allocation.",
-      "path": "37-aging.jpg"
-    },
-    {
-      "id": "31-lot-transfer",
-      "caption": "Inspect a lot before transferring it or changing its condition.",
-      "path": "31-lot-transfer.jpg"
-    },
-    {
-      "id": "32-cycle-count",
-      "caption": "Record counts and use approval or recount controls for differences.",
-      "path": "32-cycle-count.jpg"
+      "id": "12-product-form",
+      "path": "12-product-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:17.310Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Product identity, manual costs and category-price overrides.",
+      "sha256": "9e8a38bd1e8d27c609c86df6829a1fb39f59dbd38bf87fa173eaaa4fb04950c0",
+      "bytes": 116279
     },
     {
       "id": "13-stock-ledger",
+      "path": "13-stock-ledger.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:32.809Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "The Historical Ledger records operational stock changes.",
-      "path": "13-stock-ledger.jpg"
+      "sha256": "940668bb9c1efc34a86d8e8c7e3897ffc3b334fa3919af50fec3fd4b333e3a8b",
+      "bytes": 225418
+    },
+    {
+      "id": "14-warehouses",
+      "path": "14-warehouses.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:33.542Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Review hub locations and stock balances.",
+      "sha256": "3a507612b46df3d40ce57274ccb788b46615caca2ee17569191e9ac7381c5ec0",
+      "bytes": 113450
+    },
+    {
+      "id": "15-product-qr",
+      "path": "15-product-qr.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:36.485Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Search products, generate missing QR records and print the required label.",
+      "sha256": "a9a0d5e84a54d9f5aafc26a388f64e341b580d729f025b9287762b91cec0e59c",
+      "bytes": 188780
+    },
+    {
+      "id": "16-create-os",
+      "path": "16-create-os.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:40.527Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Select the customer, add products and review quantities, category prices, tax and the proposed document number.",
+      "sha256": "d36aeda02bcde577ac5a4beb5a177e47b3712a56a617306c20f2239f60f7986b",
+      "bytes": 169372
+    },
+    {
+      "id": "17-os-success",
+      "path": "17-os-success.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:42.070Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Use the source OS to continue to the final document and fulfillment.",
+      "sha256": "e4356492e07cebceb21bab8111f7defd5ff8fb6ee492f9e768d74f3482b92f30",
+      "bytes": 151393
+    },
+    {
+      "id": "18-os-ledger",
+      "path": "18-os-ledger.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:45.050Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Find a saved sales document and inspect its available actions.",
+      "sha256": "77cf307a7ab310924ab5f628ee98f6df2424ca3e55f02b9c296ac677a442f3a2",
+      "bytes": 149781
+    },
+    {
+      "id": "19-po-generate",
+      "path": "19-po-generate.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:47.622Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Select the supplier and source OS, then review the incrementing PO number.",
+      "sha256": "8b1226d6ddd84f4212f6f585ac4fb279d932fdc40edb72e77310c898503f3509",
+      "bytes": 173784
+    },
+    {
+      "id": "20-po-ledger",
+      "path": "20-po-ledger.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:48.135Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The ledger identifies which receiving route applies.",
+      "sha256": "c759b87b1ac912f58d7e4d66b62269da2da1190acd7a6d267591cd11b3752cbd",
+      "bytes": 128478
+    },
+    {
+      "id": "21-customer-fulfillment",
+      "path": "21-customer-fulfillment.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:58:19.910Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Track reserved, incoming, delivered and remaining quantities in the unified P.O. workspace.",
+      "sha256": "61cf94af0043072e61bd7b1c2d81ae36c0ebcc6f16196e08df8ff626a970d2d6",
+      "bytes": 216934
+    },
+    {
+      "id": "22-import-requisition",
+      "path": "22-import-requisition.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:51.764Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Select requests and compare recorded supplier quotations.",
+      "sha256": "396ebc1550360dffec8867f08dded4ff74691df4e2bc24416b17a87ec84e2660",
+      "bytes": 220806
+    },
+    {
+      "id": "23-requisition-form",
+      "path": "23-requisition-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:19.956Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Enter purpose, needed-by date, products and requested quantities.",
+      "sha256": "13bb35c40e048080114c9b8f4fc0eb9df1ff961c15958d6dc92ead99248b427c",
+      "bytes": 219509
+    },
+    {
+      "id": "24-import-shipments",
+      "path": "24-import-shipments.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:20.679Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Create import files, plan shipment quantities and maintain tracking.",
+      "sha256": "4bcec1fa25d60c6d871c1f9717ab73aa9f33cf7bbedd51f779af8d19d38294c9",
+      "bytes": 225508
+    },
+    {
+      "id": "25-customs",
+      "path": "25-customs.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:21.400Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Save cumulative clearance quantities and itemized import charges.",
+      "sha256": "59525ee9cd3cf2a315350d67b79ff7c3d812902db6ccc4f1ec920d471b87145d",
+      "bytes": 207855
+    },
+    {
+      "id": "26-grn-qc",
+      "path": "26-grn-qc.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:22.121Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The receipt ledger separates accepted, rejected and held quantities.",
+      "sha256": "264bf4316e1a403fae22091d79c741b1dbdc661b57d9e9065acc101d5f65c14c",
+      "bytes": 214523
+    },
+    {
+      "id": "27-grn-form",
+      "path": "27-grn-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:48.428Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "QC entry controls for the selected shipment. This training shipment is already received and has zero remaining cleared quantity; do not receive it again.",
+      "sha256": "a72ca073d119b0d831ee3a428ebc4b57625bc38454bb28a17ddee9c077111e4f",
+      "bytes": 239487
+    },
+    {
+      "id": "28-import-documents",
+      "path": "28-import-documents.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:23.606Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Link company-owned supporting documents to operational records.",
+      "sha256": "b418d932820893905c228b7abd44be5c0f903429046db85d3657003e5fbd3c52",
+      "bytes": 187798
+    },
+    {
+      "id": "29-warehouse-stock",
+      "path": "29-warehouse-stock.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:58:20.620Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Review stock conditions and the resulting bin/batch quantities.",
+      "sha256": "86bd39040b7aae724cf2a8e60399bf93f55b6c5e87d8d636e8ed3978f1c0e777",
+      "bytes": 258653
+    },
+    {
+      "id": "30-bin-form",
+      "path": "30-bin-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:45.114Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Create a bin using the six physical location levels.",
+      "sha256": "5475641ff5ae3d203870c715757151e71da49c1bc40e8964a55570f5b2f37038",
+      "bytes": 210181
+    },
+    {
+      "id": "31-lot-transfer",
+      "path": "31-lot-transfer.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:46.211Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Inspect a lot before transferring it or changing its condition.",
+      "sha256": "828d3fba6316ccfcca09ff1224504c4519f52e8ac6764aac50939f8ae56c1aa0",
+      "bytes": 241348
+    },
+    {
+      "id": "32-cycle-count",
+      "path": "32-cycle-count.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:46.858Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Record counts and use approval or recount controls for differences.",
+      "sha256": "fc242ed5c91173a4173595ab5ff35783d740d521119a6bb23adbc05468a981c6",
+      "bytes": 244047
+    },
+    {
+      "id": "33-delivery-pod",
+      "path": "33-delivery-pod.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:47.650Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The delivery offers the invoice handoff after POD and FO are present.",
+      "sha256": "6f25a678e734519c452e0b69b048ee91e4c98d2c78937d57a50f181a1ffc5111",
+      "bytes": 240987
+    },
+    {
+      "id": "34-invoices-bills",
+      "path": "34-invoices-bills.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:44:34.829546+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "aa77cec02e8372426710acc71b39999c48b6278c2650d8e2e43db6539bcb3dc0",
+      "caption": "Review the posted source document before creating a financial adjustment.",
+      "bytes": 216621
+    },
+    {
+      "id": "35-landed-cost",
+      "path": "35-landed-cost.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:44:33.551052+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "1dcddb6d5a0a0e06d4d2980392bd69791acbb85aba7047b64deb80e3b141e53a",
+      "caption": "Review saved landed-cost records and their current Finance approval status.",
+      "bytes": 151385
+    },
+    {
+      "id": "36-landed-cost-form",
+      "path": "36-landed-cost-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:44:34.187755+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "602369024312d6e1851ba8b6b127f3805aaf191ba27d248d52bc30d1460713d4",
+      "caption": "Enter invoice currency, FX, allocation basis and shipment charges.",
+      "bytes": 222507
+    },
+    {
+      "id": "37-aging",
+      "path": "37-aging.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:42:36.318534+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "e9f07210d9e8ad06dee08be319c8f640d01410673641f90e67d9317177a39fbb",
+      "caption": "Review outstanding balances and due-date aging.",
+      "bytes": 173953
+    },
+    {
+      "id": "38-payment-allocation",
+      "path": "38-payment-allocation.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:44:35.541636+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "168b297b2ac588687d5fe0d0b949c6120dd04507e660cc79ec093a6c1a3eed18",
+      "caption": "Use the allocation workflow for a request or confirmed payment, as selected.",
+      "bytes": 203673
+    },
+    {
+      "id": "39-chart-accounts",
+      "path": "39-chart-accounts.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:00.845823+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "051da9040cbd3b20a88a3b699e4ac09fb42dc07d54ed9200e8ffa5f36e8ad805",
+      "caption": "Initialize and review the standard chart of accounts.",
+      "bytes": 208790
+    },
+    {
+      "id": "40-add-account",
+      "path": "40-add-account.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:10.246569+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "2abda207230fedd5ed0353f747ce4602486b5748793594581a001865c1a0e1cb",
+      "caption": "Add a custom account with the correct account type.",
+      "bytes": 185774
     },
     {
       "id": "41-manual-journal",
+      "path": "41-manual-journal.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:23.570279+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "b0e491ae936eed260ed84f81be0140e4f53f15047f9052ed04f51c9125476f85",
       "caption": "Choose accounts and keep total debits equal to total credits.",
-      "path": "41-manual-journal.jpg"
+      "bytes": 194636
     },
     {
       "id": "42-reference-mappings",
+      "path": "42-reference-mappings.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:35:30.123744+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "29e3ee6f82f84ee12e61db03f1a6808ee57bf939fcfb3f88df5090de2ba4e500",
       "caption": "Account mappings separates automatic posting roles from item, party and account references.",
-      "path": "42-reference-mappings.jpg"
-    },
-    {
-      "id": "73-posting-roles",
-      "caption": "Select POSTING_ROLE, its ERP role and a compatible active ledger account before saving.",
-      "path": "73-posting-roles.jpg"
-    },
-    {
-      "id": "65-financial-overview",
-      "caption": "Apply the Manila reporting period and review the posted-ledger financial cards and trend.",
-      "path": "65-financial-overview.jpg"
-    },
-    {
-      "id": "66-profit-loss",
-      "caption": "Profit & Loss includes posted revenue and expense accounts for the selected period.",
-      "path": "66-profit-loss.jpg"
-    },
-    {
-      "id": "67-balance-sheet",
-      "caption": "Review assets, liabilities, recorded equity, unclosed earnings and the accounting-equation difference.",
-      "path": "67-balance-sheet.jpg"
-    },
-    {
-      "id": "68-trial-balance",
-      "caption": "Trial Balance separates opening balances, period movements and closing debit/credit balances.",
-      "path": "68-trial-balance.jpg"
-    },
-    {
-      "id": "69-general-ledger",
-      "caption": "Choose a ledger account, follow its running balance and export the complete filtered result.",
-      "path": "69-general-ledger.jpg"
-    },
-    {
-      "id": "70-cash-designation",
-      "caption": "Choose the approved asset account and save whether it belongs in cash/bank reporting.",
-      "path": "70-cash-designation.jpg"
-    },
-    {
-      "id": "71-cash-classification",
-      "caption": "Classify a posted signed cash entry, explain the reason and save a new audited version.",
-      "path": "71-cash-classification.jpg"
-    },
-    {
-      "id": "72-cash-flow-report",
-      "caption": "Review cash-flow totals, completeness and unmatched-transfer details before exporting the complete report.",
-      "path": "72-cash-flow-report.jpg"
-    },
-    {
-      "id": "74-inventory-reconciliation",
-      "caption": "Compare separate office/warehouse reference values with posted Inventory and investigate exception rows.",
-      "path": "74-inventory-reconciliation.jpg"
+      "bytes": 181766
     },
     {
       "id": "43-bank-reconciliation",
+      "path": "43-bank-reconciliation.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:03.849553+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "03b34153d8c7c6c0c03d81d09c8a5241971178114cbb7c8f6ffc3db265c11968",
       "caption": "Preview statement transactions, match posted bank entries and reconcile the closing balance.",
-      "path": "43-bank-reconciliation.jpg"
+      "bytes": 217171
     },
     {
       "id": "44-audit-log",
+      "path": "44-audit-log.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:42:45.453968+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "8916b3d71b91bd70bba18e5bb864f1753c0395358ea42ae0c12b41da91f447f3",
       "caption": "Audit events preserve the actor, action and record context.",
-      "path": "44-audit-log.jpg"
+      "bytes": 231337
     },
     {
       "id": "45-device-service",
+      "path": "45-device-service.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:42:46.369022+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "4de1f31786b05f6e521696a32a1ec043f6feacf75e59d51d65652545048d7591",
       "caption": "Register verified delivered serials and review warranty/maintenance dates.",
-      "path": "45-device-service.jpg"
+      "bytes": 200147
     },
     {
       "id": "46-service-schedule",
+      "path": "46-service-schedule.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:35.092663+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "6da2136e5cedc3d860324168909e42f1cfba05a4a454fd10c8da09e43f2c671c",
       "caption": "Schedule a visit and record its technician, notes, status and costs.",
-      "path": "46-service-schedule.jpg"
+      "bytes": 214710
     },
     {
       "id": "47-executive-dashboard",
+      "path": "47-executive-dashboard.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:42:47.614137+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "5f3a8fdfb20f2810f18066d7182264094d2719c78e2ac00342722d14721c4643",
       "caption": "Review the permitted financial overview, then continue down to operational alerts and forecasts.",
-      "path": "47-executive-dashboard.jpg"
+      "bytes": 258938
     },
     {
       "id": "48-management-report",
+      "path": "48-management-report.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:44:36.669378+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "cab1402eca6d979f9042b7582216ded6729e5e92723a4335a2353cfc008d4971",
       "caption": "Select a management report and export CSV or Excel.",
-      "path": "48-management-report.jpg"
+      "bytes": 155762
     },
     {
       "id": "49-executive-ai",
+      "path": "49-executive-ai.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:42:56.395516+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "2a5de5564ff68f3d7a865cb1f489a86d78e511945ccc65a26d86f1cf75bdb6c6",
       "caption": "Ask a specific company question and review the sources before acting.",
-      "path": "49-executive-ai.jpg"
+      "bytes": 188552
+    },
+    {
+      "id": "50-document-workspace",
+      "path": "50-document-workspace.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:06.142Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Document workspace controls with a connection warning in this training example. Confirm Drive access before uploading files.",
+      "sha256": "5f1860b391039e39c8104aad5b68fdc01d94f4a02486348c8786131659dc75c8",
+      "bytes": 101152
+    },
+    {
+      "id": "51-document-reminders",
+      "path": "51-document-reminders.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:06.569Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The reminder panel shows its connection state. When connected, review due reminders and their source-document actions here.",
+      "sha256": "a86f17be82e4b871963e4ecba067bee11abef146fa1c3f77d0e777992d3308eb",
+      "bytes": 124161
     },
     {
       "id": "52-payroll-dashboard",
+      "path": "52-payroll-dashboard.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:21.012Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "The payroll dashboard starts a separate personnel-to-payroll workflow.",
-      "path": "52-payroll-dashboard.jpg"
-    },
-    {
-      "id": "54-register-employee",
-      "caption": "Enter personnel, salary, loan and statutory details.",
-      "path": "54-register-employee.jpg"
+      "sha256": "88a028c7f511d92f994ff6a24564afd33f556b9ca569a7c7c19b4973c3a46b4d",
+      "bytes": 142860
     },
     {
       "id": "53-employee-directory",
-      "caption": "Locate the employee and maintain their saved record.",
-      "path": "53-employee-directory.jpg"
+      "path": "53-employee-directory.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:21.516Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Find the employee in Directory List and choose Employee Details for later changes.",
+      "sha256": "5b09fc54015579f96484705a5bd5f8b93c5ad6d938065d21b0fab21308370c40",
+      "bytes": 139755
     },
     {
-      "id": "56-pay-profile",
-      "caption": "Confirm pay basis, fixed divisor or weekdays, and overtime method before saving the profile.",
-      "path": "56-pay-profile.jpg"
+      "id": "54-register-employee",
+      "path": "54-register-employee.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:22.101Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Register the employee and save the agreed pay setup in the same form.",
+      "sha256": "2938b8732b8722ff0ec4336afbf5fd7b715312b63234670707b97b2e4c36677c",
+      "bytes": 188361
     },
     {
       "id": "55-attendance-grid",
-      "caption": "Select the cutoff, enter minute-level times and confirm Save Attendance.",
-      "path": "55-attendance-grid.jpg"
+      "path": "55-attendance-grid.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:30.023Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Choose the employee and cutoff, enter minute-level attendance and save reviewed local changes.",
+      "sha256": "33033f36444c5bf85df3a12760a59a33d5b16464ebbd686eb19457a0fabcf0b7",
+      "bytes": 239473
+    },
+    {
+      "id": "56-pay-profile",
+      "path": "56-pay-profile.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:23.395Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Pay setup is inside Employee Details and is saved with the employee record.",
+      "sha256": "b1186801ff83ecfbea7d960979005475bdd122c8b5a06359147133987518971c",
+      "bytes": 166967
     },
     {
       "id": "57-compute-payroll",
+      "path": "57-compute-payroll.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:25.806Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Review the server-confirmed calculation, deductions and final net pay before saving.",
-      "path": "57-compute-payroll.jpg"
-    },
-    {
-      "id": "63-payslip",
-      "caption": "Review the saved employee payslip, then select Print Slip.",
-      "path": "63-payslip.jpg"
+      "sha256": "75f336de7a31b6d09711beeef0eafe021c7ca64d381e27619ad5cd6ad772bd38",
+      "bytes": 234590
     },
     {
       "id": "58-tax-reports",
+      "path": "58-tax-reports.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:28.754Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Select the intended date basis, date range and employee before applying filters.",
-      "path": "58-tax-reports.jpg"
+      "sha256": "1f3e4d523bd592089c72d309ed1ac0fc569bac4a74202ac524c25945580ce7e5",
+      "bytes": 210325
     },
     {
       "id": "59-payroll-summary",
+      "path": "59-payroll-summary.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:29.248Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
       "caption": "Set the reporting range and employee, then review and print the summary.",
-      "path": "59-payroll-summary.jpg"
+      "sha256": "15dceddf2e340e7e8fe895ccbc1b2315873bad2f6bb0d38484130f73bede666c",
+      "bytes": 128494
+    },
+    {
+      "id": "60-add-company",
+      "path": "60-add-company.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:24.095Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Create the company, then grant access before staff enter records.",
+      "sha256": "1b0a4eb9d7a7f92e441237ee99c4c9269ca43c066b5f26298a0157fdd51ada30",
+      "bytes": 64770
+    },
+    {
+      "id": "61-approval-limits",
+      "path": "61-approval-limits.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:26.241Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Each company's Finance approval authority must be configured explicitly.",
+      "sha256": "c5232fd8d18805ad1d60497cf9d3e06ca4d9befccfa6e8219d87cb57c610f8f8",
+      "bytes": 179469
+    },
+    {
+      "id": "62-delete-custom-account",
+      "path": "62-delete-custom-account.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:14.483490+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "4fe35c25b75b427eb9c25163ee0288cdf7a76080f1b445aa608402cccc876143",
+      "caption": "Show archived accounts to review retained accounts; only the global Super Admin can select Restore.",
+      "bytes": 209180
+    },
+    {
+      "id": "63-payslip",
+      "path": "63-payslip.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:28.182Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Review the saved employee payslip, then select Print Slip.",
+      "sha256": "14d86aa911358aeb969455d47ef33e356ef066e0bda31b54dc1575c9a8a999f6",
+      "bytes": 171758
+    },
+    {
+      "id": "64-stock-placement",
+      "path": "64-stock-placement.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:40:45.685Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Unsaved placement example: choose an accepted GRN item, destination warehouse/bin and physical quantity. Confirm only after checking the goods.",
+      "sha256": "a80e2c20e9858ce7050fdc96bd794b5d27def74fc912fc7f34de0c8de035d94d",
+      "bytes": 215280
+    },
+    {
+      "id": "65-financial-overview",
+      "path": "65-financial-overview.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:00.944134+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "c315f94e628ccdbc52e2c33dea2176315f154160ae88b52fe258084407f45486",
+      "caption": "Apply the Manila reporting period and review the posted-ledger financial cards and trend.",
+      "bytes": 205916
+    },
+    {
+      "id": "66-profit-loss",
+      "path": "66-profit-loss.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:30.312073+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "fff4c31155f899bcaa4b7f399b872bc4e85115cbbbe015da43474ef41e2da8f1",
+      "caption": "Profit & Loss includes posted revenue and expense accounts for the selected period.",
+      "bytes": 200127
+    },
+    {
+      "id": "67-balance-sheet",
+      "path": "67-balance-sheet.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:31.170432+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "667eb60c697d75b0bae8927e647ec2080d3101394a429d674b1936b1bc34bcd1",
+      "caption": "Review assets, liabilities, recorded equity, unclosed earnings and the accounting-equation difference.",
+      "bytes": 181099
+    },
+    {
+      "id": "68-trial-balance",
+      "path": "68-trial-balance.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:32.057631+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "3c6491efb8a90d9df0c68fe9c2d77727a3d5ff81f22c975289c5c9b9b0128ae9",
+      "caption": "Trial Balance separates opening balances, period movements and closing debit/credit balances.",
+      "bytes": 215570
+    },
+    {
+      "id": "69-general-ledger",
+      "path": "69-general-ledger.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:32.695435+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "d50e43a2a552455c8e14c98413066068c9c385c777413a48ac57a6bb76374442",
+      "caption": "Choose a ledger account, follow its running balance and export the complete filtered result.",
+      "bytes": 185615
+    },
+    {
+      "id": "70-cash-designation",
+      "path": "70-cash-designation.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:01.924014+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "5a3a1345ea9446b75609e4d23d119f7164bff48eb68cf4dca1bc6d5b30f38da1",
+      "caption": "Choose the approved asset account and save whether it belongs in cash/bank reporting.",
+      "bytes": 193101
+    },
+    {
+      "id": "71-cash-classification",
+      "path": "71-cash-classification.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:19.486622+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "c3d4aa2dc3a5847c6e9331629510b08a8c9e3f74c9392fce1372bb8f29fdfa6b",
+      "caption": "Classify a posted signed cash entry, explain the reason and save a new audited version.",
+      "bytes": 215115
+    },
+    {
+      "id": "72-cash-flow-report",
+      "path": "72-cash-flow-report.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:33.288832+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "583a71d71df2c18bc00ddeeb041e88a61957f5d114e8c30e8a5ff74fd7d24823",
+      "caption": "Review cash-flow totals, completeness and unmatched-transfer details before exporting the complete report.",
+      "bytes": 188971
+    },
+    {
+      "id": "73-posting-roles",
+      "path": "73-posting-roles.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:34.048512+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "ae8f41ca6b20eb92c1f2d9b99f76245cf3f350f973d9c7de9f3ff92138085e82",
+      "caption": "Select POSTING_ROLE, its ERP role and a compatible active ledger account before saving.",
+      "bytes": 205811
+    },
+    {
+      "id": "74-inventory-reconciliation",
+      "path": "74-inventory-reconciliation.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:58.870859+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "06b9a2321b82654c69c1f873d335db87f46722c687720ce022f18c2fee68bfdf",
+      "caption": "Compare separate office/warehouse reference values with posted Inventory and investigate exception rows.",
+      "bytes": 271547
+    },
+    {
+      "id": "75-memo-form",
+      "path": "75-memo-form.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:45:36.190906+00:00",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "deviceScaleFactor": 1.5,
+      "demoRecords": true,
+      "sha256": "aa2d4ab557198e7f73836ef21bda4b4885f5ac6be1dbf9cb8ca25e0cc2959c0f",
+      "caption": "Choose the source, memo kind, amount and reason; retry unchanged content in the same open form after an uncertain response.",
+      "bytes": 230281
+    },
+    {
+      "id": "76-company-payroll-defaults",
+      "path": "76-company-payroll-defaults.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:22.587Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Select working weekdays and the ordinary overtime method, then save company defaults.",
+      "sha256": "df59b4d6e62316113f4e12caead364f40f330b17def40850eb381e09047dced2",
+      "bytes": 212710
+    },
+    {
+      "id": "77-employee-daily-pay",
+      "path": "77-employee-daily-pay.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:23.812Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "For a daily-wage employee, save the agreed daily rate once and choose company or individual rules.",
+      "sha256": "b1186801ff83ecfbea7d960979005475bdd122c8b5a06359147133987518971c",
+      "bytes": 166967
+    },
+    {
+      "id": "78-employee-fixed-salary",
+      "path": "78-employee-fixed-salary.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:24.432Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Enable the full-cutoff-salary option only for the selected employee and save the agreed amount and divisor.",
+      "sha256": "f6d151e2af1c97d486d7c748bc85b97ee2526b9853808af270868493a86df908",
+      "bytes": 202855
+    },
+    {
+      "id": "79-fixed-salary-preview",
+      "path": "79-fixed-salary-preview.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:26.894Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The confirmed preview separates the salary divisor from the worked-day attendance target.",
+      "sha256": "bd431ec1bc4f5ad2a2517fa500a760039b564ac6b40787ee30e54e71cad20778",
+      "bytes": 267143
+    },
+    {
+      "id": "80-biometrics-import",
+      "path": "80-biometrics-import.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:31.850Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Choose the export in the correct company and review the import date range.",
+      "sha256": "654241b9398e80c6d24e934208228229b888b94e655fd6016d67ecbd53815c9b",
+      "bytes": 274041
+    },
+    {
+      "id": "81-biometrics-preview",
+      "path": "81-biometrics-preview.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:32.409Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Review matched employee dates, complete pairs, missing punches and before/after changes.",
+      "sha256": "654241b9398e80c6d24e934208228229b888b94e655fd6016d67ecbd53815c9b",
+      "bytes": 274041
+    },
+    {
+      "id": "82-attendance-sessions",
+      "path": "82-attendance-sessions.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:30.437Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Use the Remove session action on the exact unwanted row.",
+      "sha256": "33033f36444c5bf85df3a12760a59a33d5b16464ebbd686eb19457a0fabcf0b7",
+      "bytes": 239473
+    },
+    {
+      "id": "83-remove-session-confirmation",
+      "path": "83-remove-session-confirmation.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:40.496Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "After confirming a saved-session removal, check the success message and the remaining daily sessions.",
+      "sha256": "afd119588cf314df4c9b6819461634d8e4682a9e7a374b2c1a03a3072625055d",
+      "bytes": 252152
+    },
+    {
+      "id": "84-workspace-menu",
+      "path": "84-workspace-menu.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:36:30.029Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "Rename headings, add a group and arrange modules before saving the company menu.",
+      "sha256": "0d2110defe8fe2487e515b6b5f6ae8da710a8e07b80d936e16d7bab6429fa6d8",
+      "bytes": 167242
+    },
+    {
+      "id": "85-stock-availability",
+      "path": "85-stock-availability.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:37:41.102Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The warehouse quantity breakdown lets staff inspect total and per-warehouse balances.",
+      "sha256": "5b324c588c23c25546c0377e630033751b9c951f707dafdab2a1237eae92eac4",
+      "bytes": 175162
+    },
+    {
+      "id": "86-biometrics-reupload-result",
+      "path": "86-biometrics-reupload-result.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:39:39.248Z",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "demoRecords": true,
+      "caption": "The corrected export replaces the missing-punch dates with complete sessions and preserves exact matches.",
+      "sha256": "4248ee014af20e16753b130881b751aaf08cb639abb9a24f03290338d535b07a",
+      "bytes": 282962
+    },
+    {
+      "id": "87-mobile-payroll",
+      "path": "87-mobile-payroll.jpg",
+      "edition": "7 November 2026",
+      "sourceCommit": "0f1e1a5efb5325b6461f850575d11a049ca06a3f",
+      "capturedAt": "2026-11-07T01:38:27.404Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "demoRecords": true,
+      "caption": "The payroll dialog remains scrollable on mobile so the full calculation and save controls can be reviewed.",
+      "sha256": "e3d0484ca739bcca558c14c07a9b844d03db38190135ab83d1181a6bba62d39f",
+      "bytes": 116961
     }
   ]
 }
