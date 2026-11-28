@@ -1,0 +1,63 @@
+{
+  "targetBaselineCommit": "b1d2a04615a58b3e0ff6fe80285d0a22621b3ee5",
+  "sourceCommit": "6d6b28c",
+  "scope": "User-requested Willcare nonpayroll port; existing payroll schema and approval hashes remain protected.",
+  "addedFieldLines": {
+    "Product": [
+      "  manufacturerPartNumber String? @db.VarChar(100)",
+      "  purchaseDescription String? @db.Text",
+      "  salesDescription String? @db.Text",
+      "  itemNotes String? @db.Text",
+      "  customFields Json?",
+      "  preferredSupplierId String?",
+      "  preferredSupplier Supplier? @relation(fields: [preferredSupplierId], references: [id], onDelete: SetNull)",
+      "  parentProductId Int?",
+      "  parentProduct Product? @relation(\"ProductHierarchy\", fields: [parentProductId], references: [id], onDelete: SetNull)",
+      "  childProducts Product[] @relation(\"ProductHierarchy\")",
+      "  averageCosts ProductAverageCost[]",
+      "  @@index([preferredSupplierId])",
+      "  @@index([parentProductId])"
+    ],
+    "Supplier": ["  preferredProducts Product[]"],
+    "GoodsReceiptLine": ["  averageCost ProductAverageCost?"],
+    "WarehouseLot": ["  @@index([receiptLineId])"],
+    "InventoryMovement": ["  @@index([lotId, type])"]
+  },
+  "replacedFieldLines": {
+    "Product": [
+      {
+        "before": "  purchasePrice Float",
+        "after": "  purchasePrice Float?"
+      }
+    ]
+  },
+  "addedModels": {
+    "ProductAverageCost": [
+      "model ProductAverageCost {",
+      "  id String @id @default(uuid())",
+      "  company String",
+      "  productId Int",
+      "  receiptLineId String @unique",
+      "  billId String",
+      "  billLineIndex Int",
+      "  asOf DateTime",
+      "  priorQuantity Int",
+      "  priorValue Decimal @db.Decimal(18, 2)",
+      "  receivedQuantity Int",
+      "  receivedValue Decimal @db.Decimal(18, 2)",
+      "  quantity Int",
+      "  carryingValue Decimal @db.Decimal(18, 2)",
+      "  unitCost Decimal @db.Decimal(22, 6)",
+      "  basisReference String",
+      "  approvedBy String",
+      "  createdAt DateTime @default(now())",
+      "  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)",
+      "  receiptLine GoodsReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict)",
+      "  bill FinanceDocument @relation(fields: [billId], references: [id], onDelete: Restrict)",
+      "  @@unique([billId, billLineIndex])",
+      "  @@unique([company, productId, asOf])",
+      "  @@index([productId])",
+      "}"
+    ]
+  }
+}

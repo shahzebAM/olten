@@ -738,18 +738,22 @@ export class InsightsService implements OnModuleDestroy {
           if (id === 'inventory-valuation') {
             const unit =
               product.landedCostReference ??
-              new Prisma.Decimal(String(product.purchasePrice));
+              (product.purchasePrice == null
+                ? null
+                : new Prisma.Decimal(String(product.purchasePrice)));
             return [
               {
                 productId: product.id,
                 sku: product.sku,
                 productName: product.name,
                 quantity,
-                unitCost: unit.toFixed(6),
+                unitCost: unit?.toFixed(6) ?? null,
                 costBasis: product.landedCostReference
                   ? 'Approved landed reference'
-                  : 'Manual purchase reference',
-                value: unit.mul(quantity).toFixed(2),
+                  : unit
+                    ? 'Manual purchase reference'
+                    : 'Missing cost reference',
+                value: unit?.mul(quantity).toFixed(2) ?? null,
               },
             ];
           }

@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getApiAuthHeaders } from '../lib/apiSession';
+import { salesLinesWithVat } from '../lib/salesAmounts';
+import './order-entry-workspace.css';
 
 // --- INTERFACES ---
 interface OrderItem {
@@ -54,6 +56,7 @@ const [activeTab, setActiveTab] = useState<'OS' | 'FO' | 'QT' | 'PL'>('OS');
 
   // --- MODAL STATES ---
   const [viewSlip, setViewSlip] = useState<OrderSlip | null>(null);
+  const vatLines = viewSlip?.vatApplied ? salesLinesWithVat(viewSlip.items, viewSlip.subtotal, viewSlip.vatAmount, viewSlip.vatRate) : undefined;
   const [foNumberInput, setFoNumberInput] = useState('');
   const foNumberRequestRef = useRef(0);
 
@@ -441,24 +444,24 @@ const filteredSlips = useMemo(() => {
 
                 </div>
 
-                <table className="w-full text-left text-sm mb-12 border-collapse bg-white">
+                <table className="order-document-lines w-full text-left text-sm mb-12 border-collapse bg-white">
                   <thead className="border-y-2 border-slate-900 bg-slate-50/50 print:bg-transparent">
                     <tr>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider w-32">SKU</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider">Description</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider w-32">Item code</th>
                       <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-center w-16">Qty</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-28">Unit Price</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-32">Amount</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider">Description</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-28">{vatLines ? 'Unit price incl. VAT' : 'Unit price'}</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-32">{vatLines ? 'Total incl. VAT' : 'Total'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-300 print:divide-slate-400">
                     {viewSlip.items.map((item: any, idx: number) => (
                       <tr key={idx}>
                         <td className="py-2 px-2 font-mono text-[13px] font-black text-black uppercase">{item.sku}</td>
-                        <td className="py-2 px-2 font-bold text-[13px] text-black uppercase leading-tight">{item.productName}</td>
                         <td className="py-2 px-2 text-center font-black text-[13px] text-black">{item.requestedQty}</td>
-                        <td className="py-2 px-2 text-right font-mono text-[13px] font-bold text-black">₱{Number(item.unitPrice).toLocaleString('en-PH', {minimumFractionDigits:2})}</td>
-                        <td className="py-2 px-2 text-right font-black font-mono text-[13px] text-black">₱{Number(item.lineTotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</td>
+                        <td className="py-2 px-2 font-bold text-[13px] text-black uppercase leading-tight">{item.productName}</td>
+                        <td className="py-2 px-2 text-right font-mono text-[13px] font-bold text-black">₱{Number(vatLines?.[idx].unitPrice ?? item.unitPrice).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-2 px-2 text-right font-black font-mono text-[13px] text-black">₱{Number(vatLines?.[idx].lineTotal ?? item.lineTotal).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -466,8 +469,8 @@ const filteredSlips = useMemo(() => {
 
                 <div className="flex justify-end border-t-2 border-slate-900 pt-6">
                   <div className="w-72 space-y-3">
-                    <div className="flex justify-between text-sm font-bold text-slate-600"><span>Subtotal:</span><span className="font-mono">₱{Number(viewSlip.subtotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
-                    <div className="flex justify-between text-sm font-bold text-slate-600 border-b border-slate-200 pb-3"><span>VAT (12%):</span><span className="font-mono">₱{Number(viewSlip.vatAmount).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
+                    <div className="flex justify-between text-sm font-bold text-slate-600"><span>{vatLines ? 'Subtotal excl. VAT' : 'Subtotal'}</span><span className="font-mono">₱{Number(viewSlip.subtotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
+                    <div className="flex justify-between text-sm font-bold text-slate-600 border-b border-slate-200 pb-3"><span>{vatLines ? 'VAT included' : 'VAT'}</span><span className="font-mono">₱{Number(viewSlip.vatAmount).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
                     <div className="flex justify-between text-xl font-black text-slate-900 pt-1"><span>Total:</span><span className={`font-mono ${viewSlip.osNumber.startsWith('FO') ? 'text-teal-700' : 'text-indigo-700'}`}>₱{Number(viewSlip.grandTotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
                   </div>
                 </div>

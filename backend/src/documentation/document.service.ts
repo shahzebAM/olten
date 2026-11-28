@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, ConflictException, NotFoundException, 
 import { PrismaClient } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { GeminiService } from './gemini.service';
+import type { IndexedGeminiFile } from './gemini.service';
 import { DriveService } from './drive.service';
 import { ExpiryExtractorService } from './expiry-extractor.service';
 import type { ExtractedExpiry } from './expiry-extractor.service';
@@ -13,9 +14,60 @@ import * as os from 'os';
 import { createHash } from 'crypto';
 
 const prisma = new PrismaClient();
-type SearchFiles = { uri: string, mimeType: string, name: string, driveLink: string }[];
-type GeneratedSearchAnswer = { text: string, cached: boolean,
-  usage?: { promptTokenCount?: number, candidatesTokenCount?: number } };
+type SearchFiles = {
+  uri: string;
+  mimeType: string;
+  name: string;
+  driveLink: string;
+}[];
+type SearchSource = SearchFiles[number] & {
+  documentId: number;
+  driveId: string;
+  originalLink: string;
+  geminiFileId: string | null;
+};
+type SearchSnapshot = {
+  currentFileCount: number;
+  directoryFingerprint: string;
+  sourceFingerprint: string;
+  inventory: { name: string; driveLink: string }[];
+  sources: SearchSource[];
+  filesData: SearchFiles;
+};
+type IndexedDriveMetadata = {
+  size?: string | number;
+  mimeType?: string;
+  md5Checksum?: string;
+};
+type GeneratedSearchAnswer = {
+  text: string;
+  cached: boolean;
+  sourceFingerprint?: string;
+  usage?: { promptTokenCount?: number; candidatesTokenCount?: number };
+};
+
+function isUnavailableGeminiFile(error: unknown, fileLookup = false): boolean {
+  if (!(error instanceof Error)) return false;
+  let status: unknown = (error as Error & { status?: number }).status;
+  let message = error.message;
+  try {
+    const payload = JSON.parse(message) as {
+      error?: { code?: unknown; message?: unknown };
+    } | null;
+    status ??= payload?.error?.code;
+    if (typeof payload?.error?.message === 'string')
+      message = payload.error.message;
+  } catch {
+    // The SDK may also expose an HTTP status with a plain-text message.
+  }
+  return (
+    (status === 403 || status === 404) &&
+    ((fileLookup && status === 404) ||
+      /\baccess (?:the )?file\b|\bfile\b[^\r\n]*(?:not found|not exist|unavailable|no longer available)/i.test(
+        message,
+      ))
+  );
+}
 
 @Injectable()
 export class DocumentService {
@@ -26,8 +78,18 @@ export class DocumentService {
   private readonly searchAnswers = new Map<string, { company: string, expiresAt: number, answer: GeneratedSearchAnswer }>();
   private readonly searchFlights = new Map<string, Promise<GeneratedSearchAnswer>>();
   private readonly contextFlights = new Map<string, Promise<string | null>>();
-  private readonly searchContexts = new Map<string, { company: string, cacheName: string, expiresAt: number }>();
-  private readonly contextMisses = new Map<string, { company: string, expiresAt: number }>();
+  private readonly indexRecoveryFlights = new Map<
+    string,
+    Promise<SearchSnapshot>
+  >();
+  private readonly searchContexts = new Map<
+    string,
+    { company: string; cacheName: string; expiresAt: number }
+  >();
+  private readonly contextMisses = new Map<
+    string,
+    { company: string; expiresAt: number }
+  >();
   private readonly searchReuseMs = 5 * 60 * 1000;
   private readonly maxSearchAnswers = 128;
   private readonly maxContextMisses = 64;
@@ -990,7 +1052,10 @@ export class DocumentService {
     return { success: true };
   }
 
-  private async currentSearchSources(company: string) {
+  private async currentSearchSources(
+    company: string,
+    includeIndexedSources = true,
+  ): Promise<SearchSnapshot> {
     let directory: Awaited<ReturnType<DriveService['getCompanyDirectory']>>;
     try {
       directory = await this.driveService.getCompanyDirectory(company);
@@ -1003,19 +1068,43 @@ export class DocumentService {
     const byDriveId = new Map(currentFiles.map(file => [file.id, file]));
     // Drive membership is authoritative: retained index rows cannot make a
     // deleted, trashed or moved-out file searchable. Never match by filename.
-    const docs = currentFiles.length ? await prisma.document.findMany({
-      where: { company, status: 'ACTIVE' },
-      select: { id: true, company: true, status: true, filename: true, mimeType: true,
-        googleDriveLink: true, geminiFileUri: true },
-    }) : [];
-    const sourcesByDriveId = new Map<string, { documentId: number, driveId: string, uri: string,
-      mimeType: string, name: string, driveLink: string }>();
+    const docs =
+      includeIndexedSources && currentFiles.length
+        ? await prisma.document.findMany({
+            where: { company, status: 'ACTIVE' },
+            select: {
+              id: true,
+              company: true,
+              status: true,
+              filename: true,
+              mimeType: true,
+              googleDriveLink: true,
+              geminiFileUri: true,
+              geminiFileId: true,
+            },
+          })
+        : [];
+    const sourcesByDriveId = new Map<string, SearchSource>();
     for (const doc of [...docs].sort((a, b) => b.id - a.id)) {
       const id = this.driveId(doc.googleDriveLink);
       const file = id ? byDriveId.get(id) : undefined;
-      if (!file || !id || sourcesByDriveId.has(id) || doc.company !== company || doc.status !== 'ACTIVE'
-        || typeof doc.geminiFileUri !== 'string' || !doc.geminiFileUri.trim()) continue;
-      sourcesByDriveId.set(id, { documentId: doc.id, driveId: id, uri: doc.geminiFileUri,
+      if (
+        !file ||
+        !id ||
+        typeof doc.googleDriveLink !== 'string' ||
+        sourcesByDriveId.has(id) ||
+        doc.company !== company ||
+        doc.status !== 'ACTIVE' ||
+        typeof doc.geminiFileUri !== 'string' ||
+        !doc.geminiFileUri.trim()
+      )
+        continue;
+      sourcesByDriveId.set(id, {
+        documentId: doc.id,
+        driveId: id,
+        uri: doc.geminiFileUri,
+        originalLink: doc.googleDriveLink,
+        geminiFileId: doc.geminiFileId ?? null,
         mimeType: doc.mimeType || file.mimeType || 'application/pdf',
         name: file.name || doc.filename || 'Unknown Document',
         driveLink: file.webViewLink || doc.googleDriveLink || `https://drive.google.com/file/d/${id}/view` });
@@ -1026,10 +1115,34 @@ export class DocumentService {
       modifiedTime: file.modifiedTime || '', size: file.size || '', md5Checksum: file.md5Checksum || '',
       driveLink: file.webViewLink || `https://drive.google.com/file/d/${file.id}/view` }))
       .sort((a, b) => a.id.localeCompare(b.id));
-    const sourceFingerprint = createHash('sha256').update(JSON.stringify({ inventory, sources })).digest('hex');
-    return { currentFileCount: currentFiles.length, sourceFingerprint,
-      inventory: inventory.map(file => ({ name: file.name || 'Unknown Document', driveLink: file.driveLink })),
-      filesData: sources.map(({ uri, mimeType, name, driveLink }) => ({ uri, mimeType, name, driveLink })) };
+    const directoryFingerprint = createHash('sha256')
+      .update(JSON.stringify(inventory))
+      .digest('hex');
+    return {
+      currentFileCount: currentFiles.length,
+      directoryFingerprint,
+      sources,
+      sourceFingerprint: this.searchFingerprint(directoryFingerprint, sources),
+      inventory: inventory.map((file) => ({
+        name: file.name || 'Unknown Document',
+        driveLink: file.driveLink,
+      })),
+      filesData: sources.map(({ uri, mimeType, name, driveLink }) => ({
+        uri,
+        mimeType,
+        name,
+        driveLink,
+      })),
+    };
+  }
+
+  private searchFingerprint(
+    directoryFingerprint: string,
+    sources: SearchSource[],
+  ) {
+    return createHash('sha256')
+      .update(JSON.stringify([directoryFingerprint, sources]))
+      .digest('hex');
   }
 
   private invalidateSearch(company: string) {
@@ -1046,20 +1159,279 @@ export class DocumentService {
     for (const [key, value] of this.contextMisses) if (now >= value.expiresAt) this.contextMisses.delete(key);
   }
 
-  private isInventoryQuestion(query: string) {
-    const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[?!\.]+$/, '').trim();
+  private inventoryQuestionType(query: string): 'count' | 'list' | null {
+    const normalized = query
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[?!\.]+$/, '')
+      .trim();
     // Match complete inventory questions only. A question about expiry, a
     // document's contents or a particular type of file must reach Gemini.
-    return /^(?:(?:what|which) (?:docs?|documents?|files?) (?:do )?i have(?: available)?|do i have any (?:docs?|documents?|files?)(?: available)?|(?:what|which) (?:docs?|documents?|files?) are available|are there any (?:docs?|documents?|files?)(?: available)?|(?:list|show)(?: me)?(?: all| my| the)? (?:docs?|documents?|files?)(?: i have)?)(?: in (?:this|my|the) workspace)?$/.test(normalized);
+    const countQuery = normalized.replace(
+      /(?: are)? in (?:this|my|our|the) workspace$/,
+      '',
+    );
+    if (
+      /^how many (?:docs?|documents?|files?)(?: (?:do (?:i|we) have|(?:i|we) have|are there|are available))?$/.test(
+        countQuery,
+      ) ||
+      /^(?:count(?: all)?(?: my| our| the)?|(?:(?:what is|what's) )?(?:the )?(?:total )?number of) (?:docs?|documents?|files?)$/.test(
+        countQuery,
+      ) ||
+      /^(?:docs?|documents?|files?) count$/.test(countQuery)
+    )
+      return 'count';
+    return /^(?:(?:what|which) (?:docs?|documents?|files?) (?:do )?i have(?: available)?|do i have any (?:docs?|documents?|files?)(?: available)?|(?:what|which) (?:docs?|documents?|files?) are available|are there any (?:docs?|documents?|files?)(?: available)?|(?:list|show)(?: me)?(?: all| my| the)? (?:docs?|documents?|files?)(?: i have)?)(?: in (?:this|my|the) workspace)?$/.test(
+      normalized,
+    )
+      ? 'list'
+      : null;
   }
 
-  private inventoryAnswer(files: { name: string, driveLink: string }[]) {
-    const links = files.map(file => {
-      const name = file.name.replace(/[\r\n]+/g, ' ').replace(/[\\`*_{}\[\]()<>#!|]/g, '\\$&');
+  private inventoryAnswer(
+    files: { name: string; driveLink: string }[],
+    countOnly: boolean,
+  ) {
+    const count = `You have ${files.length} ${files.length === 1 ? 'document' : 'documents'} in this workspace`;
+    if (countOnly) return `${count}.`;
+    const links = files.map((file) => {
+      const name = file.name
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[\\`*_{}\[\]()<>#!|]/g, '\\$&');
       const link = file.driveLink.replace(/[()\s<>]/g, value => encodeURIComponent(value));
       return `- [${name}](${link})`;
     });
-    return `You have ${files.length} ${files.length === 1 ? 'document' : 'documents'} in this workspace:\n\n${links.join('\n')}`;
+    return `${count}:\n\n${links.join('\n')}`;
+  }
+
+  private async searchSourceNeedsRecovery(source: SearchSource) {
+    const fileId =
+      /\/(files\/[A-Za-z0-9_-]+)(?:[?#]|$)/.exec(source.uri)?.[1] ??
+      source.geminiFileId;
+    if (!fileId || !/^files\/[A-Za-z0-9_-]+$/.test(fileId)) return true;
+    try {
+      return (await this.geminiService.checkFileStatus(fileId)) !== 'ACTIVE';
+    } catch (error) {
+      if (isUnavailableGeminiFile(error, true)) return true;
+      throw error;
+    }
+  }
+
+  private async restoreSearchIndex(
+    company: string,
+    source: SearchSource,
+  ): Promise<SearchSource> {
+    const metadata = (await this.driveService.getCompanyFileMetadata(
+      source.driveId,
+      company,
+    )) as IndexedDriveMetadata;
+    const size = Number(metadata.size);
+    if (!Number.isSafeInteger(size) || size < 1 || size > 50 * 1024 * 1024) {
+      throw new BadRequestException(
+        'A source document exceeds the search indexing size limit or its size could not be verified.',
+      );
+    }
+    const buffer = await this.driveService.downloadFile(source.driveId);
+    if (
+      buffer.length !== size ||
+      (metadata.md5Checksum &&
+        createHash('md5').update(buffer).digest('hex') !== metadata.md5Checksum)
+    ) {
+      throw new ConflictException(
+        'A source document changed while search was refreshing it. Please search again.',
+      );
+    }
+    const downloaded = (await this.driveService.getCompanyFileMetadata(
+      source.driveId,
+      company,
+    )) as IndexedDriveMetadata;
+    if (
+      this.sourceFingerprint(metadata) !== this.sourceFingerprint(downloaded)
+    ) {
+      throw new ConflictException(
+        'A source document changed while search was refreshing it. Please search again.',
+      );
+    }
+
+    let staged: IndexedGeminiFile | undefined;
+    let discardStaged = true;
+    try {
+      staged = await this.geminiService.uploadFileToGemini(
+        buffer,
+        metadata.mimeType || source.mimeType,
+        source.name,
+      );
+      if (!staged.fileId || !staged.fileUri)
+        throw new Error('The refreshed index did not return a reference.');
+      const current = (await this.driveService.getCompanyFileMetadata(
+        source.driveId,
+        company,
+      )) as IndexedDriveMetadata;
+      if (
+        this.sourceFingerprint(metadata) !== this.sourceFingerprint(current)
+      ) {
+        throw new ConflictException(
+          'A source document changed while search was refreshing it. Please search again.',
+        );
+      }
+      const mimeType = staged.mimeType || source.mimeType;
+      // An unknown write result might have saved the URI. Let that upload
+      // expire unless the database confirms no record took ownership of it.
+      discardStaged = false;
+      const saved = await prisma.document.updateMany({
+        where: {
+          id: source.documentId,
+          company,
+          status: 'ACTIVE',
+          googleDriveLink: source.originalLink,
+          geminiFileUri: source.uri,
+          geminiFileId: source.geminiFileId,
+        },
+        data: {
+          geminiFileUri: staged.fileUri,
+          geminiFileId: staged.fileId,
+          mimeType,
+        },
+      });
+      if (saved.count !== 1) {
+        discardStaged = true;
+        throw new ConflictException(
+          'A source index changed while search was refreshing it. Please search again.',
+        );
+      }
+      return {
+        ...source,
+        uri: staged.fileUri,
+        geminiFileId: staged.fileId,
+        mimeType,
+      };
+    } finally {
+      if (
+        discardStaged &&
+        staged?.fileId &&
+        staged.fileId !== source.geminiFileId
+      ) {
+        await this.geminiService
+          .deleteGeminiFile(staged.fileId)
+          .catch(() => undefined);
+      }
+    }
+  }
+
+  private async recoverSearchIndexes(
+    company: string,
+    snapshot: SearchSnapshot,
+  ): Promise<SearchSnapshot> {
+    const key = JSON.stringify([company, snapshot.sourceFingerprint]);
+    const active = this.indexRecoveryFlights.get(key);
+    if (active) return active;
+    if (this.indexRecoveryFlights.size >= this.maxContextMisses) {
+      throw new ServiceUnavailableException(
+        'Document search indexing is busy. Please search again in a moment.',
+      );
+    }
+
+    const flight = this.withCompanyWrite(company, async () => {
+      if (
+        (await this.currentSearchSources(company)).sourceFingerprint !==
+        snapshot.sourceFingerprint
+      ) {
+        throw new ConflictException(
+          'The workspace documents changed while this search was running. Please search again.',
+        );
+      }
+      const sources: SearchSource[] = [];
+      // Limit simultaneous Drive downloads and Gemini uploads in this workspace.
+      for (let offset = 0; offset < snapshot.sources.length; offset += 3) {
+        const batch = await Promise.allSettled(
+          snapshot.sources
+            .slice(offset, offset + 3)
+            .map(async (source) =>
+              (await this.searchSourceNeedsRecovery(source))
+                ? this.restoreSearchIndex(company, source)
+                : source,
+            ),
+        );
+        for (const result of batch) {
+          if (result.status === 'rejected') throw result.reason;
+          sources.push(result.value);
+        }
+      }
+      const current = await this.currentSearchSources(company);
+      if (
+        current.sourceFingerprint !==
+        this.searchFingerprint(snapshot.directoryFingerprint, sources)
+      ) {
+        throw new ConflictException(
+          'The workspace documents changed while this search was running. Please search again.',
+        );
+      }
+      this.invalidateSearch(company);
+      return current;
+    }).catch((error: unknown) => {
+      if (error instanceof HttpException) throw error;
+      throw new BadRequestException(
+        'A document search index could not be refreshed. Please search again.',
+      );
+    });
+    this.indexRecoveryFlights.set(key, flight);
+    try {
+      return await flight;
+    } finally {
+      if (this.indexRecoveryFlights.get(key) === flight)
+        this.indexRecoveryFlights.delete(key);
+    }
+  }
+
+  private async generateSearchAnswer(
+    query: string,
+    company: string,
+    model: string,
+    snapshot: SearchSnapshot,
+  ): Promise<GeneratedSearchAnswer> {
+    const cacheName = await this.contextForSearch(
+      company,
+      model,
+      snapshot.sourceFingerprint,
+      snapshot.filesData,
+    );
+    try {
+      const generated = await this.geminiService.askQuestion(
+        query,
+        snapshot.filesData,
+        cacheName,
+        model,
+      );
+      return {
+        text: generated.text || 'No response generated.',
+        usage: generated.usage,
+        cached: !!cacheName,
+      };
+    } catch (error) {
+      if (!isUnavailableGeminiFile(error)) throw error;
+      const refreshed = await this.recoverSearchIndexes(company, snapshot);
+      try {
+        const generated = await this.geminiService.askQuestion(
+          query,
+          refreshed.filesData,
+          null,
+          model,
+        );
+        return {
+          text: generated.text || 'No response generated.',
+          usage: generated.usage,
+          cached: false,
+          sourceFingerprint: refreshed.sourceFingerprint,
+        };
+      } catch (retryError) {
+        if (isUnavailableGeminiFile(retryError))
+          throw new BadRequestException(
+            'A file is still unavailable for document search. Please search again.',
+          );
+        throw retryError;
+      }
+    }
   }
 
   private async contextForSearch(company: string, model: string, sourceFingerprint: string, filesData: SearchFiles) {
@@ -1116,22 +1488,52 @@ export class DocumentService {
     let answerKey = '';
     try {
       this.pruneSearchReuse();
-      const { currentFileCount, sourceFingerprint, filesData, inventory } = await this.currentSearchSources(company);
+      const inventoryQuestion = this.inventoryQuestionType(query);
+      const snapshot = await this.currentSearchSources(
+        company,
+        !inventoryQuestion,
+      );
+      const { currentFileCount, sourceFingerprint, filesData, inventory } =
+        snapshot;
       if (!currentFileCount) {
         this.invalidateSearch(company);
-        return { answer: 'No documents are currently available in this workspace. Upload a document to search it.',
-          model: targetModel, sourcesSearched: 0, cached: false };
+        return {
+          answer:
+            inventoryQuestion === 'count'
+              ? this.inventoryAnswer(inventory, true)
+              : 'No documents are currently available in this workspace. Upload a document to search it.',
+          model: targetModel,
+          sourcesSearched: 0,
+          cached: false,
+        };
       }
-      const inventoryQuestion = this.isInventoryQuestion(query);
-      if (!inventoryQuestion && !filesData.length) throw new BadRequestException('Documents exist, but have not finished indexing in Gemini.');
-      answerKey = createHash('sha256').update(JSON.stringify([company, targetModel, sourceFingerprint,
-        companyToday().toISOString().slice(0, 10), query.trim()])).digest('hex');
+      if (!inventoryQuestion && !filesData.length)
+        throw new BadRequestException(
+          'Documents exist, but have not finished indexing in Gemini.',
+        );
+      const searchDay = companyToday().toISOString().slice(0, 10);
+      const keyForSource = (fingerprint: string) =>
+        createHash('sha256')
+          .update(
+            JSON.stringify([
+              company,
+              targetModel,
+              fingerprint,
+              searchDay,
+              query.trim(),
+            ]),
+          )
+          .digest('hex');
+      answerKey = keyForSource(sourceFingerprint);
       const savedAnswer = this.searchAnswers.get(answerKey);
       const reusedAnswer = savedAnswer && Date.now() < savedAnswer.expiresAt ? savedAnswer : undefined;
       let reused = !!reusedAnswer;
       let answer: GeneratedSearchAnswer;
       if (inventoryQuestion) {
-        answer = { text: this.inventoryAnswer(inventory), cached: false };
+        answer = {
+          text: this.inventoryAnswer(inventory, inventoryQuestion === 'count'),
+          cached: false,
+        };
       } else if (reusedAnswer) {
         answer = reusedAnswer.answer;
       } else {
@@ -1139,26 +1541,37 @@ export class DocumentService {
         reused = !!active;
         if (active) answer = await active;
         else {
-          ownFlight = (async () => {
-            const cacheName = await this.contextForSearch(company, targetModel, sourceFingerprint, filesData);
-            const generated = await this.geminiService.askQuestion(query, filesData, cacheName, targetModel);
-            return { text: generated.text || 'No response generated.', usage: generated.usage, cached: !!cacheName };
-          })();
-          if (this.searchFlights.size < this.maxSearchAnswers) this.searchFlights.set(answerKey, ownFlight);
+          ownFlight = this.generateSearchAnswer(
+            query,
+            company,
+            targetModel,
+            snapshot,
+          );
+          if (this.searchFlights.size < this.maxSearchAnswers)
+            this.searchFlights.set(answerKey, ownFlight);
           answer = await ownFlight;
         }
       }
       // A deletion can happen while Gemini is responding, including in another
       // app instance or directly in Drive. Do not return or retain that answer.
-      const currentSources = await this.currentSearchSources(company);
-      if (currentSources.sourceFingerprint !== sourceFingerprint) {
+      const currentSources = await this.currentSearchSources(
+        company,
+        !inventoryQuestion,
+      );
+      const verifiedFingerprint = answer.sourceFingerprint ?? sourceFingerprint;
+      if (currentSources.sourceFingerprint !== verifiedFingerprint) {
         this.invalidateSearch(company);
         return { answer: 'The workspace documents changed while this search was running. Please search again to use the current files.',
           model: targetModel, sourcesSearched: 0, cached: false, sourcesChanged: true };
       }
       if (!inventoryQuestion && !reused && answer.text.length <= 64 * 1024) {
-        while (this.searchAnswers.size >= this.maxSearchAnswers) this.searchAnswers.delete(this.searchAnswers.keys().next().value!);
-        this.searchAnswers.set(answerKey, { company, expiresAt: Date.now() + this.searchReuseMs, answer });
+        while (this.searchAnswers.size >= this.maxSearchAnswers)
+          this.searchAnswers.delete(this.searchAnswers.keys().next().value!);
+        this.searchAnswers.set(keyForSource(verifiedFingerprint), {
+          company,
+          expiresAt: Date.now() + this.searchReuseMs,
+          answer,
+        });
       }
       await this.recordSearch(query, company, username, targetModel, answer, reused);
       return { answer: answer.text, model: targetModel,

@@ -19,9 +19,11 @@ describe('legacy inventory mutations with tracked stock', () => {
     product: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
+    supplier: { findFirst: jest.fn(), findMany: jest.fn() },
     warehouse: { findFirst: jest.fn(), delete: jest.fn() },
     warehouseLot: { aggregate: jest.fn(), count: jest.fn() },
     customerOrderLine: { count: jest.fn() },
@@ -31,7 +33,7 @@ describe('legacy inventory mutations with tracked stock', () => {
       upsert: jest.fn(),
       deleteMany: jest.fn(),
     },
-    inventoryMovement: { updateMany: jest.fn() },
+    inventoryMovement: { create: jest.fn(), updateMany: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -40,6 +42,9 @@ describe('legacy inventory mutations with tracked stock', () => {
     jest.resetAllMocks();
     database.product.findUnique.mockResolvedValue(product);
     database.product.findFirst.mockResolvedValue(product);
+    database.product.create.mockImplementation(({ data }: { data: object }) =>
+      Promise.resolve({ id: 5, ...data }),
+    );
     database.product.update.mockImplementation(({ data }: { data: object }) =>
       Promise.resolve({ ...product, ...data }),
     );
@@ -68,6 +73,205 @@ describe('legacy inventory mutations with tracked stock', () => {
     );
     controller = new MasterInventoryController();
     Object.assign(Reflect.get(controller, 'prisma') as object, database);
+  });
+
+  it('creates item details, including zero reorder settings, without changing the initial Master receipt', async () => {
+    database.product.findFirst.mockResolvedValueOnce({ parentProductId: null });
+    database.supplier.findFirst.mockResolvedValueOnce({ id: 'supplier-1' });
+    await expect(
+      controller.createProduct({
+        company: 'Surgicom',
+        name: 'Item',
+        sku: 'MED-5',
+        parentProductId: 2,
+        preferredSupplierId: 'supplier-1',
+        manufacturerPartNumber: ' MFG-5 ',
+        purchaseDescription: 'Package of ten',
+        salesDescription: 'Sterile item',
+        itemNotes: 'Check packaging',
+        customFields: { ' Batch origin ': 'Catalog' },
+        cmdn: 'CMDN-5',
+        isActive: false,
+        minQuantity: 0,
+        reorderLevel: '0',
+        initialQuantity: 7,
+        username: 'operator',
+      }),
+    ).resolves.toMatchObject({
+      parentProductId: 2,
+      preferredSupplierId: 'supplier-1',
+      manufacturerPartNumber: 'MFG-5',
+      purchaseDescription: 'Package of ten',
+      salesDescription: 'Sterile item',
+      itemNotes: 'Check packaging',
+      customFields: { 'Batch origin': 'Catalog' },
+      cmdn: 'CMDN-5',
+      isActive: false,
+      minQuantity: 0,
+      reorderLevel: 0,
+      currentStock: 7,
+    });
+    expect(database.supplier.findFirst).toHaveBeenCalledWith({
+      where: { id: 'supplier-1', company: 'Surgicom' },
+      select: { id: true },
+    });
+    expect(database.product.findFirst).toHaveBeenCalledWith({
+      where: { id: 2, company: 'Surgicom', deletedAt: null },
+      select: { parentProductId: true },
+    });
+    expect(database.inventoryMovement.create).toHaveBeenCalledWith({
+      data: {
+        company: 'Surgicom',
+        productId: 5,
+        productName: 'Item',
+        sku: 'MED-5',
+        type: 'RECEIVE',
+        quantity: 7,
+        previousStock: 0,
+        newStock: 7,
+        remarks: 'Initial System Entry (Master Stock)',
+        user: 'operator',
+        warehouseId: null,
+        employeeId: null,
+        batchNumber: null,
+        expirationDate: null,
+      },
+    });
+  });
+
+  it.each([
+    [undefined, null],
+    [null, null],
+    ['', null],
+    ['  ', null],
+    ['0', 0],
+    ['24.55', 24.55],
+  ])('saves new item cost %p as %p', async (purchasePrice, expected) => {
+    await expect(
+      controller.createProduct({
+        company: 'Surgicom',
+        name: 'Item',
+        sku: 'MED-5',
+        purchasePrice,
+      }),
+    ).resolves.toMatchObject({ purchasePrice: expected });
+  });
+
+  it('clears a saved cost explicitly and leaves it alone on an unrelated patch', async () => {
+    database.product.findUnique.mockResolvedValue({
+      ...product,
+      purchasePrice: 24,
+    });
+    await controller.updateProduct('1', { purchasePrice: '' });
+    await controller.updateProduct('1', { name: 'Updated item' });
+    expect(database.product.update).toHaveBeenNthCalledWith(1, {
+      where: { id: 1 },
+      data: { purchasePrice: null },
+    });
+    expect(database.product.update).toHaveBeenNthCalledWith(2, {
+      where: { id: 1 },
+      data: { name: 'Updated item' },
+    });
+  });
+
+  it('clears nullable details without touching Master Quantity and keeps the blank quantity defaults', async () => {
+    await expect(
+      controller.updateProduct('1', {
+        manufacturerPartNumber: '   ',
+        purchaseDescription: '',
+        salesDescription: null,
+        itemNotes: '',
+        customFields: null,
+        parentProductId: null,
+        preferredSupplierId: null,
+        minQuantity: '',
+        reorderLevel: 0,
+      }),
+    ).resolves.toMatchObject({ currentStock: 10 });
+    expect(database.product.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: {
+        manufacturerPartNumber: null,
+        purchaseDescription: null,
+        salesDescription: null,
+        itemNotes: null,
+        customFields: Prisma.DbNull,
+        parentProductId: null,
+        preferredSupplierId: null,
+        minQuantity: 10,
+        reorderLevel: 0,
+      },
+    });
+    expect(database.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects self-parenting and ancestor cycles before saving', async () => {
+    await expect(
+      controller.updateProduct('1', { parentProductId: 1 }),
+    ).rejects.toThrow('hierarchy cycle');
+    expect(database.product.findFirst).not.toHaveBeenCalled();
+    database.product.findFirst.mockResolvedValueOnce({ parentProductId: 1 });
+    await expect(
+      controller.updateProduct('1', { parentProductId: 2 }),
+    ).rejects.toThrow('hierarchy cycle');
+    expect(database.product.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects parent products and suppliers that are unavailable in the workspace', async () => {
+    database.product.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      controller.updateProduct('1', { parentProductId: 2 }),
+    ).rejects.toThrow('Parent product not found in this workspace');
+    database.supplier.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      controller.createProduct({
+        company: 'Surgicom',
+        preferredSupplierId: 'other-supplier',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(database.product.update).not.toHaveBeenCalled();
+    expect(database.product.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { manufacturerPartNumber: 'x'.repeat(101) },
+    { purchaseDescription: 'x'.repeat(2001) },
+    { salesDescription: 123 },
+    { itemNotes: 'x'.repeat(4001) },
+    { isActive: 'false' },
+    { parentProductId: 2147483648 },
+    { customFields: [] },
+    { customFields: { ' ': 'value' } },
+    { customFields: { first: '1', ' first ': '2' } },
+    { customFields: { ['x'.repeat(61)]: 'value' } },
+    { customFields: { field: 1 } },
+    { customFields: { field: 'x'.repeat(501) } },
+    {
+      customFields: Object.fromEntries(
+        Array.from({ length: 13 }, (_, index) => [`field${index}`, 'value']),
+      ),
+    },
+  ])('rejects invalid item details %j', async (details) => {
+    await expect(controller.updateProduct('1', details)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(database.product.update).not.toHaveBeenCalled();
+  });
+
+  it('lists only scoped supplier identities for the preferred supplier selector', async () => {
+    database.supplier.findMany.mockResolvedValueOnce([
+      { id: 'supplier-1', legalName: 'Supplier', tradeName: null },
+    ]);
+    await expect(
+      controller.productSupplierOptions('Surgicom'),
+    ).resolves.toEqual([
+      { id: 'supplier-1', legalName: 'Supplier', tradeName: null },
+    ]);
+    expect(database.supplier.findMany).toHaveBeenCalledWith({
+      where: { company: 'Surgicom' },
+      orderBy: [{ legalName: 'asc' }, { id: 'asc' }],
+      select: { id: true, legalName: true, tradeName: true },
+    });
   });
 
   it('preserves catalog edits and no-op quantities for tracked products', async () => {

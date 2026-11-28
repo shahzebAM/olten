@@ -185,7 +185,7 @@ model Product {
   sku           String
   qrCodeUrl     String?   @db.Text
   category      String
-  purchasePrice Float
+  purchasePrice Float?
   landedCostReference Decimal? @db.Decimal(18, 6)
   sellingPrice  Float
   minQuantity   Int       @default(10)
@@ -202,6 +202,16 @@ model Product {
   deletedAt     DateTime?
 
   cmdn String? @db.Text
+  manufacturerPartNumber String? @db.VarChar(100)
+  purchaseDescription String? @db.Text
+  salesDescription String? @db.Text
+  itemNotes String? @db.Text
+  customFields Json?
+  preferredSupplierId String?
+  preferredSupplier Supplier? @relation(fields: [preferredSupplierId], references: [id], onDelete: SetNull)
+  parentProductId Int?
+  parentProduct Product? @relation("ProductHierarchy", fields: [parentProductId], references: [id], onDelete: SetNull)
+  childProducts Product[] @relation("ProductHierarchy")
 
   quotationItems QuotationItem[]
   packingListItems PackingListItem[]
@@ -210,10 +220,13 @@ model Product {
   requisitionItems PurchaseRequisitionItem[]
   importDocuments Document[]
   costHistory ProductCostHistory[]
+  averageCosts ProductAverageCost[]
   deviceAssets DeviceAsset[]
 
   @@index([company])
   @@index([sku])
+  @@index([preferredSupplierId])
+  @@index([parentProductId])
 }
 
 model InventoryMovement {
@@ -244,6 +257,8 @@ model InventoryMovement {
   
   employeeId     Int?
   employee       Employee?  @relation(fields: [employeeId], references: [id])
+
+  @@index([lotId, type])
 }
 
 // ==========================================
@@ -432,6 +447,7 @@ model Supplier {
   catalog Json? @default("[]")
   supplierQuotations SupplierQuotation[]
   paymentRequests PaymentRequest[]
+  preferredProducts Product[]
 }
 
 model CustomerCategory {
@@ -765,6 +781,7 @@ model GoodsReceiptLine {
   inspectedBy String
   updatedAt DateTime @updatedAt
   lots WarehouseLot[]
+  averageCost ProductAverageCost?
   @@unique([receiptId, shipmentLineId])
   @@index([shipmentLineId])
 }
@@ -814,6 +831,7 @@ model WarehouseLot {
   picks DeliveryPick[]
   @@unique([company, productId, serialNumber])
   @@index([company, productId, warehouseId, status])
+  @@index([receiptLineId])
 }
 
 model CycleCount {
@@ -1046,6 +1064,32 @@ model ProductCostHistory {
   @@index([shipmentId])
 }
 
+model ProductAverageCost {
+  id String @id @default(uuid())
+  company String
+  productId Int
+  receiptLineId String @unique
+  billId String
+  billLineIndex Int
+  asOf DateTime
+  priorQuantity Int
+  priorValue Decimal @db.Decimal(18, 2)
+  receivedQuantity Int
+  receivedValue Decimal @db.Decimal(18, 2)
+  quantity Int
+  carryingValue Decimal @db.Decimal(18, 2)
+  unitCost Decimal @db.Decimal(22, 6)
+  basisReference String
+  approvedBy String
+  createdAt DateTime @default(now())
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  receiptLine GoodsReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict)
+  bill FinanceDocument @relation(fields: [billId], references: [id], onDelete: Restrict)
+  @@unique([billId, billLineIndex])
+  @@unique([company, productId, asOf])
+  @@index([productId])
+}
+
 model FinanceDocument {
   id String @id @default(uuid())
   company String
@@ -1074,6 +1118,7 @@ model FinanceDocument {
   relatedDocument FinanceDocument? @relation("DocumentMemos", fields: [relatedDocumentId], references: [id], onDelete: Restrict)
   memos FinanceDocument[] @relation("DocumentMemos")
   allocations FinanceAllocation[]
+  averageCosts ProductAverageCost[]
   @@unique([company, sourceKey])
   @@unique([id, company, direction, partyId])
   @@index([company, direction, status, dueDate])
@@ -1147,8 +1192,13 @@ model LedgerAccount {
   code String
   name String
   type String
+  parentAccountId String?
+  description String?
+  note String?
   active Boolean @default(true)
   createdAt DateTime @default(now())
+  parentAccount LedgerAccount? @relation("LedgerAccountHierarchy", fields: [parentAccountId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)
+  children LedgerAccount[] @relation("LedgerAccountHierarchy")
   entries LedgerEntry[]
   mappings AccountingMapping[]
   reconciliations BankReconciliation[]
@@ -1156,6 +1206,7 @@ model LedgerAccount {
   cashClassifications CashFlowClassification[]
   @@unique([company, code])
   @@unique([id, company])
+  @@index([company, parentAccountId])
 }
 
 model AccountingJournal {
@@ -1181,6 +1232,7 @@ model LedgerEntry {
   accountId String
   debit Decimal @db.Decimal(18, 2)
   credit Decimal @db.Decimal(18, 2)
+  memo String?
   journal AccountingJournal @relation(fields: [journalId], references: [id], onDelete: Restrict)
   account LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   statementLine BankStatementLine?

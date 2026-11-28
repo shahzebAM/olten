@@ -1,4 +1,4 @@
-/* Editor presentation only. Printed OS/QT/FO/PL and PO templates keep their styles. */
+/* Order workspace and document grid styles for the screen. */
 @media screen {
   .order-entry-workspace { --order-green: #218409; --order-ink: #393a3d; --order-border: #d4d7dc; background: #f4f5f8; }
   .order-entry-workspace .order-entry-header { height: auto; min-height: 74px; padding: 17px 24px; gap: 15px; flex-wrap: wrap; box-shadow: none; }
@@ -31,12 +31,22 @@
   .order-customer-field div.absolute { left: 0; width: 100%; max-width: none; transform: none; }
   .order-customer-field div.absolute > div { align-items: flex-start; flex-wrap: wrap; gap: 6px; padding: 11px; font-size: 12px; }
   .order-os-workspace .order-os-lines { flex: initial; min-height: 260px; max-height: 540px; overflow: auto; background: #fff; }
-  .order-os-lines > table { min-width: 1040px; flex: initial; font-size: 12px; }
-  .order-os-lines th { padding: 12px; border-color: #e3e5e8; font-size: 10px; font-weight: 600; letter-spacing: .03em; }
-  .order-os-lines td { border-color: #e3e5e8; font-size: 12px; }
-  .order-os-lines th:nth-child(2), .order-os-lines td:nth-child(2) { min-width: 270px; }
-  .order-os-lines td:nth-child(2) { max-width: 400px; white-space: normal; overflow-wrap: anywhere; }
-  .order-os-lines input { font-size: 12px; }
+  .order-os-lines > table { min-width: 790px; table-layout: fixed; font-size: 12px; }
+  .order-os-lines .order-line-code { width: 132px; }
+  .order-os-lines .order-line-site { width: 124px; }
+  .order-os-lines .order-line-qty { width: 101px; }
+  .order-os-lines .order-line-price { width: 130px; }
+  .order-os-lines .order-line-total { width: 115px; }
+  .order-os-lines .order-line-action { width: 35px; }
+  .order-os-lines :is(th, td), .order-document-lines :is(th, td) { padding: 6px 9px; border: 1px solid #dfe4ec; }
+  .order-os-lines th, .order-document-lines th { background: #edf0f5; color: #424b5c; font-size: 11px; font-weight: 650; text-transform: none; letter-spacing: normal; }
+  .order-os-lines tbody > tr:nth-child(even), .order-document-lines tbody > tr:nth-child(even) { background: #f0f5fa; }
+  .order-os-lines tbody > tr:focus-within { background: #edf5ec; }
+  .order-os-lines .order-grid-description { white-space: normal; overflow-wrap: anywhere; }
+  .order-os-lines :is(.order-grid-amount, .order-grid-site) { width: 100%; min-width: 0; min-height: 28px; padding: 3px 5px; border: 1px solid #cbd4df; border-radius: 4px; background: #fff; color: #1e293b; font-size: 12px; }
+  .order-os-lines .order-grid-price-editor { display: flex; align-items: center; gap: 4px; color: #475569; font-size: 10px; }
+  .order-os-lines .order-grid-price-editor > span { flex-shrink: 0; }
+  .order-document-lines td { font-size: 12px; }
   .order-os-lines input:disabled { cursor: not-allowed; }
   .order-os-workspace .order-os-footer { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px 20px; padding: 16px 20px; border-color: var(--order-border); background: #fafbfc; }
   .order-os-footer > div { flex-wrap: wrap; gap: 12px; }

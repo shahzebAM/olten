@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { roundSalesLine, salesTotals } from '../src/lib/salesAmounts.ts';
+import { roundSalesLine, salesLinesWithVat, salesTotals } from '../src/lib/salesAmounts.ts';
 const require = createRequire(import.meta.url);
 const { Prisma } = require('../../backend/node_modules/@prisma/client');
 
@@ -19,6 +19,25 @@ test('line cents accumulate exactly and VAT is rounded once on the subtotal', ()
   assert.deepEqual(salesTotals([0.25], true, '0.1'), { subtotal: 0.25, vatAmount: 0.03, grandTotal: 0.28 });
   assert.deepEqual(salesTotals([roundSalesLine(1, '0.005'), roundSalesLine(1, '0.005')], false), { subtotal: 0.02, vatAmount: 0, grandTotal: 0.02 });
   assert.deepEqual(salesTotals([], true), { subtotal: 0, vatAmount: 0, grandTotal: 0 });
+});
+
+test('order VAT preview shows ₱308.00 per unit and ₱1,540.00 for five units at ₱275.00 net', () => {
+  const line = { unitPrice: 275, lineTotal: roundSalesLine(5, 275) };
+  const totals = salesTotals([line.lineTotal], true);
+  assert.deepEqual(salesLinesWithVat([line], totals.subtotal, totals.vatAmount, 0.12), [
+    { unitPrice: 308, lineTotal: 1540 },
+  ]);
+  assert.deepEqual(totals, { subtotal: 1375, vatAmount: 165, grandTotal: 1540 });
+  assert.deepEqual(line, { unitPrice: 275, lineTotal: 1375 });
+});
+
+test('VAT display uses the saved rate and distributes the rounded tax without changing the document total', () => {
+  const lines = Array.from({ length: 3 }, () => ({ unitPrice: '0.05', lineTotal: '0.05' }));
+  const gross = salesLinesWithVat(lines, '0.15', '0.02', '0.12');
+  assert.deepEqual(gross, [{ unitPrice: 0.06, lineTotal: 0.06 }, { unitPrice: 0.06, lineTotal: 0.05 }, { unitPrice: 0.06, lineTotal: 0.06 }]);
+  assert.equal(salesTotals(gross.map(line => line.lineTotal), false).grandTotal, 0.17);
+  assert.deepEqual(salesLinesWithVat([{ unitPrice: '2.50', lineTotal: '5.00' }], '5.00', '0.50', '0.10'), [{ unitPrice: 2.75, lineTotal: 5.50 }]);
+  assert.deepEqual(salesLinesWithVat([], 0, 0, '0.12'), []);
 });
 
 test('frontend OS/PO previews match Prisma decimal arithmetic for 240 independent price and VAT cases', () => {

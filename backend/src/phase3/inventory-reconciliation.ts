@@ -17,7 +17,7 @@ export async function inventoryReconciliation(tx: Tx, company: string) {
         sku: string;
         name: string;
         currentStock: number;
-        purchasePrice: string;
+        purchasePrice: string | null;
         landedCostReference: Prisma.Decimal | null;
       }[]
     >`
@@ -94,7 +94,9 @@ export async function inventoryReconciliation(tx: Tx, company: string) {
       costBasis:
         product.landedCostReference !== null
           ? 'Approved landed reference'
-          : 'Manual purchase reference',
+          : product.purchasePrice !== null
+            ? 'Manual purchase reference'
+            : 'Missing cost reference',
       officeValue: officeValue?.toFixed(2) ?? null,
       warehouseValue: warehouseValue?.toFixed(2) ?? null,
       referenceValue:

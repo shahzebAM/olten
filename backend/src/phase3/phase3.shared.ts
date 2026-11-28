@@ -6,6 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import type { LedgerAccount } from '@prisma/client';
 import type { SessionAdmin } from '../auth/auth-session.service';
+import { manilaDay } from '../importation/importation.validation';
 
 export type Actor = Omit<SessionAdmin, 'password'>;
 export type Tx = Prisma.TransactionClient;
@@ -151,6 +152,15 @@ export function assertApproval(
     );
 }
 
+async function incrementSequence(tx: Tx, key: string): Promise<number> {
+  const sequence = await tx.importSequence.upsert({
+    where: { key },
+    create: { key, value: 1 },
+    update: { value: { increment: 1 } },
+  });
+  return sequence.value;
+}
+
 export async function nextNumber(
   tx: Tx,
   company: string,
@@ -162,13 +172,9 @@ export async function nextNumber(
     year: 'numeric',
     timeZone: 'Asia/Manila',
   }).format(new Date());
-  const sequence = await tx.importSequence.upsert({
-    // Existing document numbers are globally unique across workspaces.
-    where: { key: `phase3:${prefix}:${year}` },
-    create: { key: `phase3:${prefix}:${year}`, value: 1 },
-    update: { value: { increment: 1 } },
-  });
-  return `${prefix}-${year}-${String(sequence.value).padStart(6, '0')}`;
+  // Existing document numbers are globally unique across workspaces.
+  const sequence = await incrementSequence(tx, `phase3:${prefix}:${year}`);
+  return `${prefix}-${year}-${String(sequence).padStart(6, '0')}`;
 }
 
 export async function audit(
@@ -248,15 +254,57 @@ export type JournalInput = {
   memo: string;
   /** Trusted source document gross; manual Books input never supplies this. */
   approvalAmount?: string;
-  lines: { code: string; debit: string | number; credit: string | number }[];
+  lines: {
+    code: string;
+    debit: string | number;
+    credit: string | number;
+    memo?: string | null;
+  }[];
 };
+
+export function journalEntryMemo(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > 2000)
+    throw new BadRequestException(
+      'Entry memo must contain at most 2000 characters.',
+    );
+  return value.trim() || null;
+}
+
+export function journalLineSignatures(
+  values: {
+    code: string;
+    debit: Prisma.Decimal | string;
+    credit: Prisma.Decimal | string;
+    memo?: string | null;
+  }[],
+) {
+  return values
+    .map((line) =>
+      JSON.stringify([
+        line.code,
+        new Prisma.Decimal(line.debit).toFixed(2),
+        new Prisma.Decimal(line.credit).toFixed(2),
+        journalEntryMemo(line.memo),
+      ]),
+    )
+    .sort()
+    .join('|');
+}
 
 export async function postJournal(
   tx: Tx,
   company: string,
   actor: Actor,
   input: JournalInput,
-): Promise<unknown> {
+) {
+  // An invoice can split each of its 200 items across three roles plus two controls.
+  const maxEntries =
+    input.sourceType === 'INVOICE'
+      ? 602
+      : ['CREDIT_MEMO', 'DEBIT_MEMO'].includes(input.sourceType)
+        ? 202
+        : 200;
   if (
     !input.sourceKey?.trim() ||
     input.sourceKey.length > 250 ||
@@ -268,10 +316,10 @@ export async function postJournal(
     !Number.isFinite(input.date.getTime()) ||
     !Array.isArray(input.lines) ||
     input.lines.length < 2 ||
-    input.lines.length > 200
+    input.lines.length > maxEntries
   ) {
     throw new BadRequestException(
-      'A journal requires a valid source, date, memo, and 2 to 200 entries.',
+      `A journal requires a valid source, date, memo, and 2 to ${maxEntries} entries.`,
     );
   }
   const lines = input.lines.map((line) => {
@@ -286,7 +334,12 @@ export async function postJournal(
       throw new BadRequestException(
         'Each journal entry must have exactly one positive debit or credit.',
       );
-    return { code: line.code, debit, credit };
+    return {
+      code: line.code,
+      debit,
+      credit,
+      memo: journalEntryMemo(line.memo),
+    };
   });
   const debits = lines.reduce(
     (sum, line) => sum.add(line.debit),
@@ -312,28 +365,18 @@ export async function postJournal(
     include: { entries: { include: { account: true } } },
   });
   if (existing) {
-    const signatures = (
-      values: { code: string; debit: Prisma.Decimal; credit: Prisma.Decimal }[],
-    ) =>
-      values
-        .map(
-          (line) =>
-            `${line.code}:${line.debit.toFixed(2)}:${line.credit.toFixed(2)}`,
-        )
-        .sort()
-        .join('|');
     if (
       existing.sourceType !== input.sourceType ||
       existing.sourceId !== input.sourceId ||
       existing.memo !== input.memo ||
       existing.date.getTime() !== input.date.getTime() ||
       existing.status !== 'POSTED' ||
-      signatures(
+      journalLineSignatures(
         existing.entries.map((entry) => ({
           ...entry,
           code: entry.account.code,
         })),
-      ) !== signatures(lines)
+      ) !== journalLineSignatures(lines)
     ) {
       throw new ConflictException(
         'This source has already been posted with different journal data.',
@@ -356,10 +399,14 @@ export async function postJournal(
   const accountIds = new Map(
     accounts.map((account) => [account.code, account.id]),
   );
+  const calendarDate = manilaDay(input.date);
+  const [year, month, day] = calendarDate.split('-');
+  const sequence = await incrementSequence(tx, `phase3:JRN:${calendarDate}`);
+  const number = `JRN-${String(sequence).padStart(2, '0')}-${month}/${day}/${year.padStart(4, '0')}`;
   const journal = await tx.accountingJournal.create({
     data: {
       company,
-      number: await nextNumber(tx, company, 'JRN'),
+      number,
       sourceKey: input.sourceKey,
       sourceType: input.sourceType,
       sourceId: input.sourceId,
@@ -371,12 +418,15 @@ export async function postJournal(
           accountId: accountIds.get(line.code)!,
           debit: line.debit,
           credit: line.credit,
+          memo: line.memo,
         })),
       },
     },
     include: { entries: { include: { account: true } } },
   });
   await audit(tx, company, actor, 'POST', 'AccountingJournal', journal.id, {
+    number,
+    description: input.memo,
     sourceKey: input.sourceKey,
     sourceType: input.sourceType,
     sourceId: input.sourceId,

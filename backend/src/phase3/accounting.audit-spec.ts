@@ -61,7 +61,8 @@ function fixture() {
     type,
     company: 'Audit',
     active: true,
-    _count: { entries: 0, mappings: 0, reconciliations: 0 },
+    _count: { entries: 0, mappings: 0, reconciliations: 0, children: 0 },
+    children: [],
   }));
   const db = {
     $transaction: jest.fn(),

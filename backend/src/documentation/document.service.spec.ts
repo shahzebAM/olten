@@ -5,6 +5,8 @@ jest.mock('./drive.service', () => ({ DriveService: jest.fn() }));
 import { PrismaClient } from '@prisma/client';
 import { DocumentService } from './document.service';
 import { ExpiryExtractorService } from './expiry-extractor.service';
+import type { GeminiService } from './gemini.service';
+import type { DriveService } from './drive.service';
 import { Readable } from 'stream';
 
 const prisma = (PrismaClient as unknown as jest.Mock).mock.instances[0];
@@ -706,29 +708,117 @@ describe('document expiry and user reminders', () => {
 
 describe('search only current company Drive sources', () => {
   let service: DocumentService;
-  let gemini: any;
-  let drive: any;
-  let currentFiles: any[];
-  let indexedDocs: any[];
-  const indexed = (id = 1, driveId = 'drive-one', overrides: any = {}) => ({ id, company: 'Olten',
-    status: 'ACTIVE', filename: 'dream.pdf', mimeType: 'application/pdf',
-    googleDriveLink: `https://drive.google.com/file/d/${driveId}/view`, geminiFileUri: `gemini-uri-${id}`, ...overrides });
-  const source = (id = 'drive-one', name = 'dream.pdf') => ({ id, name, mimeType: 'application/pdf', parents: ['company-root'] });
+  type AsyncMock = jest.Mock<Promise<unknown>>;
+  const searchPrisma = prisma as {
+    document: Record<string, AsyncMock>;
+    searchHistory: Record<string, AsyncMock>;
+  };
+  let gemini: Record<string, AsyncMock>;
+  let drive: Record<string, AsyncMock>;
+  let currentFiles: (Record<string, unknown> & { id: string; name: string })[];
+  let indexedDocs: Record<string, unknown>[];
+  const indexed = (
+    id = 1,
+    driveId = 'drive-one',
+    overrides: Record<string, unknown> = {},
+  ) => ({
+    id,
+    company: 'Olten',
+    status: 'ACTIVE',
+    filename: 'dream.pdf',
+    mimeType: 'application/pdf',
+    googleDriveLink: `https://drive.google.com/file/d/${driveId}/view`,
+    geminiFileUri: `gemini-uri-${id}`,
+    geminiFileId: `files/index-${id}`,
+    ...overrides,
+  });
+  const source = (id = 'drive-one', name = 'dream.pdf') => ({
+    id,
+    name,
+    mimeType: 'application/pdf',
+    parents: ['company-root'],
+  });
   const contentQuestion = 'What is the license number in these files?';
-  const search = (company = 'Olten', model = 'gemini-test') => service.searchDocuments(contentQuestion, company, 'admin', model);
+  const search = (company = 'Olten', model = 'gemini-test') =>
+    service.searchDocuments(contentQuestion, company, 'admin', model);
+  const fileDenied = () =>
+    new Error(
+      JSON.stringify({
+        error: {
+          code: 403,
+          message:
+            'You do not have permission to access the File index-1 or it may not exist.',
+          status: 'PERMISSION_DENIED',
+        },
+      }),
+    );
+  const expiredReference = () =>
+    Object.assign(new Error('The file was deleted'), { status: 404 });
 
   beforeEach(() => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     jest.setSystemTime(new Date('2026-10-05T04:00:00.000Z'));
     currentFiles = [source()];
     indexedDocs = [indexed()];
-    prisma.document = { findMany: jest.fn(async () => indexedDocs), deleteMany: jest.fn(), update: jest.fn() };
-    prisma.searchHistory = { create: jest.fn(async () => ({ id: 1 })) };
-    gemini = { createDocumentCache: jest.fn(async () => 'cache-current'),
-      askQuestion: jest.fn(async () => ({ text: 'Current files only', usage: { promptTokenCount: 12, candidatesTokenCount: 5 } })) };
-    drive = { getCompanyDirectory: jest.fn(async () => ({ companyFolderId: 'company-root', folders: [], files: currentFiles })),
-      deleteFile: jest.fn() };
-    service = new DocumentService(gemini, drive, new ExpiryExtractorService());
+    searchPrisma.document = {
+      findMany: jest.fn(async () => indexedDocs),
+      deleteMany: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: Record<string, unknown>;
+          data: Record<string, unknown>;
+        }) => {
+          const doc = indexedDocs.find((candidate) =>
+            Object.entries(where).every(
+              ([key, value]) => candidate[key] === value,
+            ),
+          );
+          if (!doc) return Promise.resolve({ count: 0 });
+          Object.assign(doc, data);
+          return Promise.resolve({ count: 1 });
+        },
+      ),
+    };
+    searchPrisma.searchHistory = { create: jest.fn(async () => ({ id: 1 })) };
+    gemini = {
+      createDocumentCache: jest.fn(async () => 'cache-current'),
+      checkFileStatus: jest.fn(() => Promise.resolve('ACTIVE')),
+      uploadFileToGemini: jest.fn(() =>
+        Promise.resolve({
+          fileId: 'files/renewed',
+          fileUri: 'gemini-new-uri',
+          mimeType: 'application/pdf',
+        }),
+      ),
+      deleteGeminiFile: jest.fn(() => Promise.resolve(undefined)),
+      askQuestion: jest.fn(async () => ({
+        text: 'Current files only',
+        usage: { promptTokenCount: 12, candidatesTokenCount: 5 },
+      })),
+    };
+    drive = {
+      getCompanyDirectory: jest.fn(async () => ({
+        companyFolderId: 'company-root',
+        folders: [],
+        files: currentFiles,
+      })),
+      getCompanyFileMetadata: jest.fn((id: string) => {
+        const file = currentFiles.find((entry) => entry.id === id);
+        if (!file) throw new Error('Source moved');
+        return Promise.resolve({ ...file, size: '9', version: '1' });
+      }),
+      downloadFile: jest.fn(() => Promise.resolve(Buffer.from('PDF bytes'))),
+      deleteFile: jest.fn(),
+    };
+    service = new DocumentService(
+      gemini as unknown as GeminiService,
+      drive as unknown as DriveService,
+      new ExpiryExtractorService(),
+    );
   });
 
   afterEach(() => { jest.useRealTimers(); });
@@ -739,11 +829,11 @@ describe('search only current company Drive sources', () => {
     const result = await search();
     expect(result).toMatchObject({ answer: expect.stringContaining('No documents'), sourcesSearched: 0, cached: false });
     expect(drive.getCompanyDirectory).toHaveBeenCalledWith('Olten');
-    expect(prisma.document.findMany).not.toHaveBeenCalled();
+    expect(searchPrisma.document.findMany).not.toHaveBeenCalled();
     expect(gemini.createDocumentCache).not.toHaveBeenCalled();
     expect(gemini.askQuestion).not.toHaveBeenCalled();
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
-    expect(prisma.document.deleteMany).not.toHaveBeenCalled();
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
+    expect(searchPrisma.document.deleteMany).not.toHaveBeenCalled();
     expect(drive.deleteFile).not.toHaveBeenCalled();
     expect((service as any).companyCache.has('Olten')).toBe(false);
   });
@@ -754,9 +844,18 @@ describe('search only current company Drive sources', () => {
     const result = await search();
     expect(result).toMatchObject({ sourcesSearched: 1, cached: true });
     expect(gemini.askQuestion).toHaveBeenCalledWith(contentQuestion, [{ uri: 'gemini-uri-2', mimeType: 'application/pdf',
-      name: 'dream.pdf', driveLink: 'https://drive.google.com/file/d/drive-one-copy/view' }], 'cache-current', 'gemini-test');
-    expect(prisma.document.findMany.mock.calls[0][0].where).toEqual({ company: 'Olten', status: 'ACTIVE' });
-    expect(prisma.document.deleteMany).not.toHaveBeenCalled();
+          name: 'dream.pdf',
+          driveLink: 'https://drive.google.com/file/d/drive-one-copy/view',
+        },
+      ],
+      'cache-current',
+      'gemini-test',
+    );
+    expect(searchPrisma.document.findMany.mock.calls[0][0].where).toEqual({
+      company: 'Olten',
+      status: 'ACTIVE',
+    });
+    expect(searchPrisma.document.deleteMany).not.toHaveBeenCalled();
     expect(drive.deleteFile).not.toHaveBeenCalled();
   });
 
@@ -772,7 +871,7 @@ describe('search only current company Drive sources', () => {
     await expect(search()).rejects.toThrow('have not finished indexing');
     expect(gemini.createDocumentCache).not.toHaveBeenCalled();
     expect(gemini.askQuestion).not.toHaveBeenCalled();
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
     expect((service as any).companyCache.has('Olten')).toBe(false);
   });
 
@@ -784,10 +883,21 @@ describe('search only current company Drive sources', () => {
     indexedDocs.reverse();
     await service.searchDocuments('What is the document title?', 'Olten', 'admin', 'gemini-test');
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(1);
-    expect(gemini.askQuestion.mock.calls.map(call => call[2])).toEqual(['cache-current', 'cache-current']);
-    expect(prisma.searchHistory.create).toHaveBeenCalledTimes(2);
-    expect(prisma.searchHistory.create.mock.calls[0][0].data).toMatchObject({ username: 'admin', company: 'Olten',
-      query: contentQuestion, response: 'Current files only', modelUsed: 'gemini-test', promptTokens: 12, completionTokens: 5 });
+    expect(
+      gemini.askQuestion.mock.calls.map((call: unknown[]) => call[2]),
+    ).toEqual(['cache-current', 'cache-current']);
+    expect(searchPrisma.searchHistory.create).toHaveBeenCalledTimes(2);
+    expect(
+      searchPrisma.searchHistory.create.mock.calls[0][0].data,
+    ).toMatchObject({
+      username: 'admin',
+      company: 'Olten',
+      query: contentQuestion,
+      response: 'Current files only',
+      modelUsed: 'gemini-test',
+      promptTokens: 12,
+      completionTokens: 5,
+    });
     expect(drive.getCompanyDirectory).toHaveBeenCalledTimes(4);
   });
 
@@ -799,16 +909,74 @@ describe('search only current company Drive sources', () => {
     indexedDocs = [indexed()];
     const result = await service.searchDocuments(query, 'Olten', 'admin', 'gemini-test');
     expect(result).toMatchObject({ sourcesSearched: 2, cached: false });
-    expect(result.answer).toContain('[dream.pdf](https://drive.google.com/file/d/drive-one/view)');
-    expect(result.answer).toContain('[dream.pdf](https://drive.google.com/file/d/drive-two/view)');
+      expect(result.answer).toContain(
+        '[dream.pdf](https://drive.google.com/file/d/drive-one/view)',
+      );
+      expect(result.answer).toContain(
+        '[dream.pdf](https://drive.google.com/file/d/drive-two/view)',
+      );
+      expect(searchPrisma.document.findMany).not.toHaveBeenCalled();
+      expect(gemini.createDocumentCache).not.toHaveBeenCalled();
+      expect(gemini.askQuestion).not.toHaveBeenCalled();
+      expect(
+        searchPrisma.searchHistory.create.mock.calls[0][0].data,
+      ).toMatchObject({ query, promptTokens: 0, completionTokens: 0 });
+    },
+  );
+
+  it.each([
+    'how many docs i have?',
+    'How many files are in this workspace?',
+    'How many documents do we have?',
+    "What's the total number of documents in the workspace?",
+    'Count all my docs',
+    'Document count',
+  ])('counts the current workspace files directly: %s', async (query) => {
+    currentFiles = [source(), source('drive-two')];
+    indexedDocs = [indexed(3, 'removed-document'), indexed(4, 'drive-one')];
+    gemini.askQuestion.mockRejectedValue(new Error('403 PERMISSION_DENIED'));
+    expect(
+      await service.searchDocuments(query, 'Olten', 'admin', 'gemini-test'),
+    ).toMatchObject({
+      answer: 'You have 2 documents in this workspace.',
+      sourcesSearched: 2,
+      cached: false,
+    });
+    expect(drive.getCompanyDirectory).toHaveBeenCalledWith('Olten');
+    expect(searchPrisma.document.findMany).not.toHaveBeenCalled();
     expect(gemini.createDocumentCache).not.toHaveBeenCalled();
     expect(gemini.askQuestion).not.toHaveBeenCalled();
-    expect(prisma.searchHistory.create.mock.calls[0][0].data).toMatchObject({ query, promptTokens: 0, completionTokens: 0 });
   });
 
-  it.each(['Which documents expire tomorrow?', 'Show me all documents about renewal',
-    'Do I have any expired files?', 'Which files do I have that mention October?'])
-  ('preserves Gemini analysis for a content question: %s', async query => {
+  it.each([
+    [0, 'documents'],
+    [1, 'document'],
+  ])('answers a count of %i with matching grammar', async (count, label) => {
+    currentFiles = currentFiles.slice(0, count);
+    expect(
+      await service.searchDocuments(
+        'How many docs?',
+        'Olten',
+        'admin',
+        'gemini-test',
+      ),
+    ).toMatchObject({
+      answer: `You have ${count} ${label} in this workspace.`,
+      sourcesSearched: count,
+      cached: false,
+    });
+    expect(gemini.askQuestion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'Which documents expire tomorrow?',
+    'Show me all documents about renewal',
+    'Do I have any expired files?',
+    'Which files do I have that mention October?',
+    'How many documents do I have that expire tomorrow?',
+    'How many PDF files do I have?',
+    'How many documents are in the archive folder?',
+  ])('preserves Gemini analysis for a content question: %s', async (query) => {
     await service.searchDocuments(query, 'Olten', 'admin', 'gemini-test');
     expect(gemini.askQuestion).toHaveBeenCalledWith(query, expect.any(Array), 'cache-current', 'gemini-test');
   });
@@ -820,9 +988,15 @@ describe('search only current company Drive sources', () => {
       .toMatchObject({ answer: 'Current files only', cached: true });
     expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
     expect(drive.getCompanyDirectory).toHaveBeenCalledTimes(4);
-    expect(prisma.searchHistory.create).toHaveBeenCalledTimes(2);
-    expect(prisma.searchHistory.create.mock.calls[1][0].data).toMatchObject({ username: 'second-user',
-      query: `  ${contentQuestion}  `, promptTokens: 0, completionTokens: 0 });
+    expect(searchPrisma.searchHistory.create).toHaveBeenCalledTimes(2);
+    expect(
+      searchPrisma.searchHistory.create.mock.calls[1][0].data,
+    ).toMatchObject({
+      username: 'second-user',
+      query: `  ${contentQuestion}  `,
+      promptTokens: 0,
+      completionTokens: 0,
+    });
     jest.advanceTimersByTime(5 * 60 * 1000);
     await search();
     expect(gemini.askQuestion).toHaveBeenCalledTimes(2);
@@ -834,7 +1008,9 @@ describe('search only current company Drive sources', () => {
     indexedDocs = [indexed(1, 'drive-one', { company: 'Other' })];
     await search('Other');
     expect(gemini.askQuestion).toHaveBeenCalledTimes(3);
-    expect(prisma.searchHistory.create.mock.calls[2][0].data.company).toBe('Other');
+    expect(
+      searchPrisma.searchHistory.create.mock.calls[2][0].data.company,
+    ).toBe('Other');
   });
 
   it('does not reuse a relative-date answer after the company calendar day changes', async () => {
@@ -862,8 +1038,12 @@ describe('search only current company Drive sources', () => {
     expect(results.map(result => result.answer)).toEqual(['Shared answer', 'Shared answer']);
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(1);
     expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
-    expect(prisma.searchHistory.create).toHaveBeenCalledTimes(2);
-    expect(prisma.searchHistory.create.mock.calls.map(call => call[0].data.promptTokens).sort()).toEqual([0, 12]);
+    expect(searchPrisma.searchHistory.create).toHaveBeenCalledTimes(2);
+    expect(
+      searchPrisma.searchHistory.create.mock.calls
+        .map((call) => call[0].data.promptTokens)
+        .sort(),
+    ).toEqual([0, 12]);
   });
 
   it('shares context creation across simultaneous different questions', async () => {
@@ -881,7 +1061,9 @@ describe('search only current company Drive sources', () => {
     await Promise.all([first, second]);
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(1);
     expect(gemini.askQuestion).toHaveBeenCalledTimes(2);
-    expect(gemini.askQuestion.mock.calls.map(call => call[2])).toEqual(['shared-context', 'shared-context']);
+    expect(
+      gemini.askQuestion.mock.calls.map((call: unknown[]) => call[2]),
+    ).toEqual(['shared-context', 'shared-context']);
   });
 
   it('backs off unsupported context creation while continuing distinct uncached questions', async () => {
@@ -890,7 +1072,9 @@ describe('search only current company Drive sources', () => {
     await service.searchDocuments('What is the license title?', 'Olten', 'admin', 'gemini-test');
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(1);
     expect(gemini.askQuestion).toHaveBeenCalledTimes(2);
-    expect(gemini.askQuestion.mock.calls.map(call => call[2])).toEqual([null, null]);
+    expect(
+      gemini.askQuestion.mock.calls.map((call: unknown[]) => call[2]),
+    ).toEqual([null, null]);
     jest.advanceTimersByTime(5 * 60 * 1000);
     await search();
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(2);
@@ -920,7 +1104,7 @@ describe('search only current company Drive sources', () => {
       .mockRejectedValueOnce(new Error('Drive unavailable'));
     await expect(search()).rejects.toThrow('directory could not be verified');
     expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
-    expect(prisma.searchHistory.create).toHaveBeenCalledTimes(1);
+    expect(searchPrisma.searchHistory.create).toHaveBeenCalledTimes(1);
     expect((service as any).searchAnswers.size).toBe(0);
   });
 
@@ -962,9 +1146,14 @@ describe('search only current company Drive sources', () => {
       currentFiles = [{ ...source(), webViewLink: 'https://drive.google.com/file/d/drive-one/view?usp=updated' }];
     }
     expect(await search()).toMatchObject({ sourcesSearched: 1, cached: true });
-    expect(gemini.createDocumentCache).toHaveBeenCalledTimes(2);
-    expect(gemini.askQuestion.mock.calls.map(call => call[2])).toEqual(['cache-before', 'cache-after']);
-    if (change === 'Drive name') expect(gemini.askQuestion.mock.calls[1][1][0].name).toBe('renamed-license.pdf');
+      expect(gemini.createDocumentCache).toHaveBeenCalledTimes(2);
+      expect(
+        gemini.askQuestion.mock.calls.map((call: unknown[]) => call[2]),
+      ).toEqual(['cache-before', 'cache-after']);
+      if (change === 'Drive name')
+        expect(gemini.askQuestion.mock.calls[1][1][0].name).toBe(
+          'renamed-license.pdf',
+        );
   });
 
   it('rebuilds cached context when the requested model changes', async () => {
@@ -974,15 +1163,174 @@ describe('search only current company Drive sources', () => {
     expect(gemini.createDocumentCache.mock.calls[1][1]).toBe('gemini-other');
   });
 
+  it('refreshes only the expired owned index from Drive, persists it and retries the search once', async () => {
+    currentFiles = [source(), source('drive-two')];
+    indexedDocs = [
+      indexed(),
+      indexed(2, 'drive-two'),
+      indexed(3, 'removed-source'),
+    ];
+    gemini.askQuestion.mockRejectedValueOnce(fileDenied());
+    gemini.checkFileStatus.mockRejectedValueOnce(expiredReference());
+    await expect(search()).resolves.toMatchObject({
+      answer: 'Current files only',
+      sourcesSearched: 2,
+      cached: false,
+    });
+    expect(gemini.checkFileStatus.mock.calls).toEqual([
+      ['files/index-1'],
+      ['files/index-2'],
+    ]);
+    expect(drive.getCompanyFileMetadata).toHaveBeenCalledTimes(3);
+    expect(drive.getCompanyFileMetadata).toHaveBeenCalledWith(
+      'drive-one',
+      'Olten',
+    );
+    expect(drive.downloadFile).toHaveBeenCalledTimes(1);
+    expect(drive.downloadFile).toHaveBeenCalledWith('drive-one');
+    expect(gemini.uploadFileToGemini).toHaveBeenCalledWith(
+      Buffer.from('PDF bytes'),
+      'application/pdf',
+      'dream.pdf',
+    );
+    expect(searchPrisma.document.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 1,
+        company: 'Olten',
+        status: 'ACTIVE',
+        googleDriveLink: 'https://drive.google.com/file/d/drive-one/view',
+        geminiFileUri: 'gemini-uri-1',
+        geminiFileId: 'files/index-1',
+      },
+      data: {
+        geminiFileId: 'files/renewed',
+        geminiFileUri: 'gemini-new-uri',
+        mimeType: 'application/pdf',
+      },
+    });
+    expect(
+      gemini.askQuestion.mock.calls.map((call: unknown[]) => [
+        (call[1] as { uri: string }[]).map((file) => file.uri),
+        call[2],
+      ]),
+    ).toEqual([
+      [['gemini-uri-1', 'gemini-uri-2'], 'cache-current'],
+      [['gemini-new-uri', 'gemini-uri-2'], null],
+    ]);
+    expect(gemini.deleteGeminiFile).not.toHaveBeenCalled();
+    expect(drive.deleteFile).not.toHaveBeenCalled();
+    await expect(search()).resolves.toMatchObject({
+      answer: 'Current files only',
+      cached: true,
+    });
+    expect(gemini.askQuestion).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refresh files for a general Gemini permission error', async () => {
+    gemini.askQuestion.mockRejectedValueOnce(
+      Object.assign(new Error('This API project lacks model access.'), {
+        status: 403,
+      }),
+    );
+    await expect(search()).rejects.toThrow('lacks model access');
+    expect(gemini.checkFileStatus).not.toHaveBeenCalled();
+    expect(gemini.uploadFileToGemini).not.toHaveBeenCalled();
+    expect(drive.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it('shares a single index refresh among simultaneous questions in the same workspace', async () => {
+    gemini.askQuestion
+      .mockRejectedValueOnce(fileDenied())
+      .mockRejectedValueOnce(fileDenied());
+    gemini.checkFileStatus.mockRejectedValueOnce(expiredReference());
+    const results = await Promise.all([
+      search(),
+      service.searchDocuments(
+        'What is the issue date?',
+        'Olten',
+        'other-user',
+        'gemini-test',
+      ),
+    ]);
+    expect(results.map((result) => result.answer)).toEqual([
+      'Current files only',
+      'Current files only',
+    ]);
+    expect(gemini.askQuestion).toHaveBeenCalledTimes(4);
+    expect(drive.downloadFile).toHaveBeenCalledTimes(1);
+    expect(searchPrisma.document.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps valid file references and bypasses a stale Gemini cache', async () => {
+    gemini.askQuestion.mockRejectedValueOnce(fileDenied());
+    await expect(search()).resolves.toMatchObject({
+      answer: 'Current files only',
+      sourcesSearched: 1,
+      cached: false,
+    });
+    expect(gemini.askQuestion.mock.calls.map((call) => call[2])).toEqual([
+      'cache-current',
+      null,
+    ]);
+    expect(gemini.uploadFileToGemini).not.toHaveBeenCalled();
+    expect(searchPrisma.document.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('checks that the original did not change while downloading before uploading to Gemini', async () => {
+    gemini.askQuestion.mockRejectedValueOnce(fileDenied());
+    gemini.checkFileStatus.mockRejectedValueOnce(expiredReference());
+    drive.getCompanyFileMetadata
+      .mockResolvedValueOnce({ ...currentFiles[0], size: '9', version: '1' })
+      .mockResolvedValueOnce({ ...currentFiles[0], size: '9', version: '2' });
+    await expect(search()).rejects.toThrow('source document changed');
+    expect(gemini.uploadFileToGemini).not.toHaveBeenCalled();
+    expect(searchPrisma.document.updateMany).not.toHaveBeenCalled();
+    expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleans the staged Gemini index if a concurrent update wins without touching the Drive original', async () => {
+    gemini.askQuestion.mockRejectedValueOnce(fileDenied());
+    gemini.checkFileStatus.mockRejectedValueOnce(expiredReference());
+    searchPrisma.document.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(search()).rejects.toThrow('source index changed');
+    expect(gemini.deleteGeminiFile).toHaveBeenCalledWith('files/renewed');
+    expect(drive.deleteFile).not.toHaveBeenCalled();
+    expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps the final Drive check when sources change during recovered generation', async () => {
+    gemini.askQuestion
+      .mockRejectedValueOnce(fileDenied())
+      .mockImplementationOnce(() => {
+        currentFiles = [];
+        return Promise.resolve({ text: 'A now-deleted source' });
+      });
+    gemini.checkFileStatus.mockRejectedValueOnce(expiredReference());
+    await expect(search()).resolves.toMatchObject({
+      sourcesChanged: true,
+      sourcesSearched: 0,
+    });
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
+  });
+
+  it('does not show Gemini file IDs or retry again after a persistent file-specific 403', async () => {
+    gemini.askQuestion.mockRejectedValue(fileDenied());
+    await expect(search()).rejects.toThrow(
+      'A file is still unavailable for document search. Please search again.',
+    );
+    expect(gemini.askQuestion).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps both model contexts warm when switching models and asking another question', async () => {
     gemini.createDocumentCache.mockResolvedValueOnce('cache-first-model').mockResolvedValueOnce('cache-other-model');
     await search();
     await search('Olten', 'gemini-other');
     await service.searchDocuments('What is the document title?', 'Olten', 'admin', 'gemini-test');
     expect(gemini.createDocumentCache).toHaveBeenCalledTimes(2);
-    expect(gemini.askQuestion.mock.calls.map(call => call[2])).toEqual([
-      'cache-first-model', 'cache-other-model', 'cache-first-model',
-    ]);
+    expect(
+      gemini.askQuestion.mock.calls.map((call: unknown[]) => call[2]),
+    ).toEqual(['cache-first-model', 'cache-other-model', 'cache-first-model']);
   });
 
   it('does not reuse a warm model context after its source metadata changes or its TTL expires', async () => {
@@ -1012,8 +1360,10 @@ describe('search only current company Drive sources', () => {
       return { text: 'You have dream.pdf' };
     });
     expect(await search()).toMatchObject({ answer: expect.stringContaining('documents changed'), sourcesChanged: true,
-      sourcesSearched: 0, cached: false });
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
+      sourcesSearched: 0,
+      cached: false,
+    });
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
     expect((service as any).companyCache.has('Olten')).toBe(false);
   });
 
@@ -1022,8 +1372,11 @@ describe('search only current company Drive sources', () => {
       indexedDocs = [indexed(1, 'drive-one', { geminiFileUri: 'new-index' })];
       return { text: 'Outdated analysis' };
     });
-    expect(await search()).toMatchObject({ sourcesChanged: true, cached: false });
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
+    expect(await search()).toMatchObject({
+      sourcesChanged: true,
+      cached: false,
+    });
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
   });
 
   it('fails closed when Drive is unavailable and preserves other companies cache entries', async () => {
@@ -1032,9 +1385,9 @@ describe('search only current company Drive sources', () => {
     (service as any).companyCache.set('Other', otherCache);
     drive.getCompanyDirectory.mockRejectedValue(new Error('Drive unavailable'));
     await expect(search()).rejects.toThrow('directory could not be verified');
-    expect(prisma.document.findMany).not.toHaveBeenCalled();
+    expect(searchPrisma.document.findMany).not.toHaveBeenCalled();
     expect(gemini.askQuestion).not.toHaveBeenCalled();
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
     expect((service as any).companyCache.has('Olten')).toBe(false);
     expect((service as any).companyCache.get('Other')).toBe(otherCache);
   });
@@ -1044,7 +1397,7 @@ describe('search only current company Drive sources', () => {
       .mockRejectedValueOnce(new Error('Drive unavailable'));
     await expect(search()).rejects.toThrow('directory could not be verified');
     expect(gemini.askQuestion).toHaveBeenCalledTimes(1);
-    expect(prisma.searchHistory.create).not.toHaveBeenCalled();
+    expect(searchPrisma.searchHistory.create).not.toHaveBeenCalled();
     expect((service as any).companyCache.has('Olten')).toBe(false);
   });
 
@@ -1060,7 +1413,7 @@ describe('search only current company Drive sources', () => {
   it('requires company context before reading or searching any documents', async () => {
     await expect(search('')).rejects.toThrow('Company header missing');
     expect(drive.getCompanyDirectory).not.toHaveBeenCalled();
-    expect(prisma.document.findMany).not.toHaveBeenCalled();
+    expect(searchPrisma.document.findMany).not.toHaveBeenCalled();
     expect(gemini.askQuestion).not.toHaveBeenCalled();
   });
 });

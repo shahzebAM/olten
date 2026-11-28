@@ -7,7 +7,7 @@ interface Supplier {
   contactPerson: string; phone: string; email: string; paymentTerms: string; apBalance: number;
   catalog?: AssignedProduct[];
 }
-interface Product { id: number; name: string; sku: string; purchasePrice: number; }
+interface Product { id: number; name: string; sku: string; purchasePrice: number | null; }
 
 interface SupplierModuleProps { selectedCompany: string; loginUsername: string; API_BASE_URL: string; onBack: () => void; }
 
@@ -101,7 +101,7 @@ export default function SupplierModule({ selectedCompany, loginUsername, API_BAS
     setActiveCatalog(prev => {
       const exists = prev.find(p => p.productId === product.id);
       if (exists) return prev.filter(p => p.productId !== product.id);
-      return [...prev, { productId: product.id, sku: product.sku, name: product.name, supplierCost: product.purchasePrice }];
+      return [...prev, { productId: product.id, sku: product.sku, name: product.name, supplierCost: product.purchasePrice ?? 0 }];
     });
   };
 
@@ -271,7 +271,7 @@ export default function SupplierModule({ selectedCompany, loginUsername, API_BAS
                           <div className="text-[10px] font-mono font-bold text-slate-400 mt-0.5 truncate">{p.sku}</div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-slate-400 hidden sm:table-cell">
-                          ₱{Number(p.purchasePrice).toLocaleString('en-PH', {minimumFractionDigits: 2})}
+                          {p.purchasePrice == null ? '—' : `₱${Number(p.purchasePrice).toLocaleString('en-PH', {minimumFractionDigits: 2})}`}
                         </td>
                         <td className="py-2 px-4 bg-indigo-50/30">
                           <input 

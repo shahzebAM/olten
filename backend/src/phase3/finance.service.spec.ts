@@ -67,6 +67,43 @@ const payment = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const costReceipt = {
+  id: 'receipt-line-1',
+  productId: 5,
+  sku: 'SKU-5',
+  productName: 'Verified item',
+  grnNumber: 'GRN-5',
+  quantity: 4,
+  receivedAt: new Date('2026-11-02T02:00:00Z'),
+  priorSiteQuantity: 2,
+};
+const costLink = {
+  receiptLineId: costReceipt.id,
+  priorQuantity: 6,
+  priorValue: '80.00',
+  basisReference: 'Approved count IC-12',
+};
+const costBill = (overrides: Record<string, unknown> = {}) =>
+  document({
+    id: 'cost-bill-1',
+    number: 'BILL-5',
+    kind: 'BILL',
+    direction: 'AP',
+    partyId: 'supplier-1',
+    status: 'DRAFT',
+    data: {
+      items: [
+        {
+          accountCode: '1200',
+          quantity: '4',
+          subtotal: '100.00',
+          averageCost: costLink,
+        },
+      ],
+    },
+    ...overrides,
+  });
+
 describe('Phase 3 Finance service business safeguards', () => {
   const db = {
     $transaction: jest.fn(),
@@ -89,6 +126,7 @@ describe('Phase 3 Finance service business safeguards', () => {
     },
     customer: { findFirst: jest.fn(), findMany: jest.fn() },
     delivery: { findMany: jest.fn(), findFirst: jest.fn() },
+    orderSlip: { findFirst: jest.fn() },
     supplier: { findFirst: jest.fn() },
     paymentRequest: {
       findFirst: jest.fn(),
@@ -96,8 +134,13 @@ describe('Phase 3 Finance service business safeguards', () => {
       update: jest.fn(),
     },
     landedCost: { findFirst: jest.fn(), update: jest.fn() },
-    product: { updateMany: jest.fn() },
-    productCostHistory: { create: jest.fn() },
+    product: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    productCostHistory: { create: jest.fn(), findMany: jest.fn() },
+    productAverageCost: { createMany: jest.fn(), findFirst: jest.fn() },
   };
   let service: FinanceService;
   beforeEach(() => {
@@ -262,6 +305,97 @@ describe('Phase 3 Finance service business safeguards', () => {
       expect(db.financeDocument.create).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    [
+      '  Sales line text  ',
+      'Sales line text',
+      25,
+      '25.000000',
+      'MANUAL_COST_REFERENCE',
+    ],
+    [null, 'Saved Final Order item', 25, '25.000000', 'MANUAL_COST_REFERENCE'],
+    ['   ', 'Saved Final Order item', 0, '0.000000', 'MANUAL_COST_REFERENCE'],
+    [
+      null,
+      'Saved Final Order item',
+      null,
+      '0.000000',
+      'MISSING_COST_REFERENCE',
+    ],
+  ])(
+    'snapshots catalogue sales description %j as %j with unit cost %j',
+    async (
+      salesDescription,
+      expectedDescription,
+      purchasePrice,
+      unitCost,
+      costSource,
+    ) => {
+      db.delivery.findFirst.mockResolvedValue({
+        id: 'delivery-1',
+        delNumber: 'DEL-001',
+        status: 'Delivered',
+        order: { company: 'Test', customerId: 'customer-1' },
+        pods: [{ id: 'pod-1' }],
+        sources: [{ sourceId: 'fo-1', documentNumber: 'FO-001' }],
+        items: [{ productId: 1, deliveredQty: 2 }],
+      });
+      db.orderSlip.findFirst.mockResolvedValue({
+        id: 'fo-1',
+        osNumber: 'FO-001',
+        status: 'Generated',
+        vatApplied: true,
+        vatRate: d('0.12'),
+        items: [
+          {
+            productId: 1,
+            sku: 'ITEM-01',
+            productName: 'Saved Final Order item',
+            requestedQty: 2,
+            unitPrice: d('50.00'),
+          },
+        ],
+      });
+      db.product.findMany.mockResolvedValue([
+        {
+          id: 1,
+          salesDescription,
+          purchasePrice,
+          landedCostReference: null,
+        },
+      ]);
+      const invoice = await service.invoiceFromDelivery('Test', actor(), {
+        deliveryId: 'delivery-1',
+        dueDate: '2099-12-31',
+      });
+      expect(invoice.data).toMatchObject({
+        items: [
+          {
+            productId: 1,
+            sku: 'ITEM-01',
+            description: expectedDescription,
+            quantity: 2,
+            unitPrice: '50.00',
+            subtotal: '100.00',
+            taxAmount: '12.00',
+            total: '112.00',
+            unitCost,
+            costSource,
+          },
+        ],
+      });
+      db.financeDocument.findUnique.mockResolvedValue(invoice);
+      db.product.findMany.mockClear();
+      await expect(
+        service.invoiceFromDelivery('Test', actor(), {
+          deliveryId: 'delivery-1',
+          dueDate: '2099-12-31',
+        }),
+      ).resolves.toBe(invoice);
+      expect(db.product.findMany).not.toHaveBeenCalled();
+      expect(db.financeDocument.create).toHaveBeenCalledTimes(1);
+    },
+  );
   it('enforces approval limit before posting and leaves the document unchanged', async () => {
     db.financeDocument.findFirst.mockResolvedValue(
       document({ status: 'DRAFT' }),
@@ -305,6 +439,117 @@ describe('Phase 3 Finance service business safeguards', () => {
       }),
     );
   });
+  it('posts mixed invoice products to their own accounts or to the respective company defaults', async () => {
+    db.financeDocument.findFirst.mockResolvedValue(
+      document({
+        status: 'DRAFT',
+        data: {
+          items: [
+            {
+              productId: 1,
+              quantity: 2,
+              unitCost: '25.005000',
+              subtotal: '60.00',
+            },
+            {
+              productId: 2,
+              quantity: 1,
+              unitCost: '5.005000',
+              subtotal: '40.00',
+            },
+          ],
+        },
+      }),
+    );
+    const account = (code: string, type: string) => ({
+      code,
+      type,
+      active: true,
+      company: 'Test',
+    });
+    db.accountingMapping.findMany
+      .mockResolvedValueOnce([
+        { sourceId: 'SALES_REVENUE', account: account('4200', 'REVENUE') },
+        { sourceId: 'IMPORT_EXPENSE', account: account('5010', 'EXPENSE') },
+      ])
+      .mockResolvedValueOnce([
+        {
+          kind: 'ITEM_SALES',
+          sourceId: '1',
+          account: account('4100', 'REVENUE'),
+        },
+        {
+          kind: 'ITEM_COGS',
+          sourceId: '1',
+          account: account('5000', 'EXPENSE'),
+        },
+        {
+          kind: 'ITEM_INVENTORY',
+          sourceId: '1',
+          account: account('1210', 'ASSET'),
+        },
+      ]);
+
+    const posted = await service.postDocument('Test', actor(), 'invoice-1');
+
+    expect(db.accountingMapping.findMany).toHaveBeenLastCalledWith({
+      where: {
+        company: 'Test',
+        kind: { in: ['ITEM_SALES', 'ITEM_COGS', 'ITEM_INVENTORY'] },
+        sourceId: { in: ['1', '2'] },
+      },
+      include: { account: true },
+    });
+    expect(posted.data).toMatchObject({
+      postingAccounts: { '4000': '4200', '5000': '5010' },
+      itemPostingAccounts: {
+        '1': { '4000': '4100', '5100': '5000', '1200': '1210' },
+      },
+    });
+    expect(jest.mocked(postJournal).mock.calls[0][3].lines).toEqual([
+      { code: '1300', debit: '112.00', credit: '0.00' },
+      { code: '2200', debit: '0.00', credit: '12.00' },
+      { code: '4100', debit: '0.00', credit: '60.00' },
+      { code: '4200', debit: '0.00', credit: '40.00' },
+      { code: '5000', debit: '50.01', credit: '0.00' },
+      { code: '5100', debit: '5.01', credit: '0.00' },
+      { code: '1210', debit: '0.00', credit: '50.01' },
+      { code: '1200', debit: '0.00', credit: '5.01' },
+    ]);
+  });
+  it.each([
+    { active: false },
+    { company: 'Other' },
+    { type: 'EXPENSE' },
+    { code: '1300' },
+  ])(
+    'rejects ineligible item inventory accounts before posting (%j)',
+    async (invalid) => {
+      db.financeDocument.findFirst.mockResolvedValue(
+        document({ status: 'DRAFT' }),
+      );
+      db.accountingMapping.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            kind: 'ITEM_INVENTORY',
+            sourceId: '1',
+            account: {
+              code: '1210',
+              type: 'ASSET',
+              company: 'Test',
+              active: true,
+              ...invalid,
+            },
+          },
+        ]);
+      await expect(
+        service.postDocument('Test', actor(), 'invoice-1'),
+      ).rejects.toThrow('invalid, archived or incompatible posting account');
+      expect(postJournal).not.toHaveBeenCalled();
+      expect(db.financeDocument.update).not.toHaveBeenCalled();
+    },
+  );
   it('posts bills to their selected inventory/expense accounts and input VAT', async () => {
     db.financeDocument.findFirst.mockResolvedValue(
       document({
@@ -335,6 +580,267 @@ describe('Phase 3 Finance service business safeguards', () => {
       }),
     );
   });
+
+  it('lists eligible same-workspace supplier receipts for Finance', async () => {
+    db.supplier.findFirst.mockResolvedValueOnce({ id: 'supplier-1' });
+    db.$queryRaw.mockResolvedValueOnce([costReceipt]);
+    await expect(
+      service.listAverageCostReceipts('Test', actor(), 'supplier-1'),
+    ).resolves.toEqual({
+      supplierId: 'supplier-1',
+      receipts: [costReceipt],
+    });
+    expect(db.supplier.findFirst).toHaveBeenCalledWith({
+      where: { id: 'supplier-1', company: 'Test' },
+      select: { id: true },
+    });
+    await expect(
+      service.listAverageCostReceipts('Test', actor(['Sales']), 'supplier-1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    db.supplier.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.listAverageCostReceipts('Test', actor(), 'foreign-supplier'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a validated, normalized receipt link in the bill draft', async () => {
+    db.supplier.findFirst.mockResolvedValueOnce({ id: 'supplier-1' });
+    db.$queryRaw.mockResolvedValueOnce([costReceipt]);
+    await service.createBill('Test', actor(), {
+      supplierId: 'supplier-1',
+      invoiceReference: 'S-005',
+      currency: 'PHP',
+      exchangeRate: '1',
+      issueDate: '2026-11-20',
+      dueDate: '2026-12-02',
+      items: [
+        {
+          description: 'Verified item',
+          quantity: '4',
+          unitPrice: '25',
+          averageCost: {
+            ...costLink,
+            priorQuantity: '6',
+            priorValue: '80',
+            basisReference: ' Approved count IC-12 ',
+          },
+        },
+      ],
+    });
+    expect(db.financeDocument.create).toHaveBeenCalledWith(
+      containing({
+        data: containing({
+          data: containing({
+            items: [containing({ averageCost: costLink, subtotal: '100.00' })],
+          }),
+        }),
+      }),
+    );
+    expect(postJournal).not.toHaveBeenCalled();
+    expect(db.productAverageCost.createMany).not.toHaveBeenCalled();
+  });
+
+  it('records an approved receipt-date weighted reference from the posted net PHP line', async () => {
+    db.financeDocument.findFirst.mockResolvedValueOnce(costBill());
+    db.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([costReceipt]);
+    await service.postDocument('Test', actor(), 'cost-bill-1');
+    expect(db.productAverageCost.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          ...costLink,
+          company: 'Test',
+          billId: 'cost-bill-1',
+          billLineIndex: 0,
+          approvedBy: 'finance-test',
+          asOf: costReceipt.receivedAt,
+          productId: 5,
+          receivedQuantity: 4,
+          receivedValue: '100.00',
+          quantity: 10,
+          carryingValue: '180.00',
+          unitCost: '18.000000',
+        },
+      ],
+    });
+    expect(postJournal).toHaveBeenCalledTimes(1);
+    expect(postJournal).toHaveBeenCalledWith(
+      db,
+      'Test',
+      expect.any(Object),
+      containing({
+        lines: [
+          { code: '2100', debit: '0.00', credit: '112.00' },
+          { code: '1400', debit: '12.00', credit: '0.00' },
+          { code: '1200', debit: '100.00', credit: '0.00' },
+        ],
+      }),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      db,
+      'Test',
+      expect.any(Object),
+      'VERIFY_AVERAGE_COST',
+      'FinanceDocument',
+      'cost-bill-1',
+      containing({ billNumber: 'BILL-5' }),
+    );
+    db.financeDocument.findFirst.mockResolvedValueOnce(
+      costBill({ status: 'POSTED' }),
+    );
+    await service.postDocument('Test', actor(), 'cost-bill-1');
+    expect(db.productAverageCost.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['already used', []],
+    ['mismatched quantity', [{ ...costReceipt, quantity: 3 }]],
+    [
+      'insufficient baseline quantity',
+      [{ ...costReceipt, priorSiteQuantity: 7 }],
+    ],
+  ])('rejects a %s receipt before posting', async (_name, receipts) => {
+    db.financeDocument.findFirst.mockResolvedValueOnce(costBill());
+    db.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce(receipts);
+    await expect(
+      service.postDocument('Test', actor(), 'cost-bill-1'),
+    ).rejects.toThrow();
+    expect(postJournal).not.toHaveBeenCalled();
+    expect(db.productAverageCost.createMany).not.toHaveBeenCalled();
+  });
+
+  it('enforces approval against the valuation as well as the linked bill', async () => {
+    db.financeDocument.findFirst.mockResolvedValueOnce(costBill());
+    db.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([costReceipt]);
+    await expect(
+      service.postDocument('Test', actor(['Finance'], '179.99'), 'cost-bill-1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(postJournal).not.toHaveBeenCalled();
+  });
+
+  it('keeps two distinct receipts for the same product on one bill in placement order', async () => {
+    const laterReceipt = {
+      ...costReceipt,
+      id: 'receipt-line-2',
+      receivedAt: new Date('2026-11-13T02:00:00Z'),
+    };
+    db.financeDocument.findFirst.mockResolvedValueOnce(
+      costBill({
+        total: d('224.00'),
+        subtotal: d('200.00'),
+        taxAmount: d('24.00'),
+        data: {
+          items: [
+            {
+              accountCode: '1200',
+              quantity: '4',
+              subtotal: '100.00',
+              averageCost: {
+                ...costLink,
+                receiptLineId: laterReceipt.id,
+                priorQuantity: 8,
+                priorValue: '144.00',
+              },
+            },
+            {
+              accountCode: '1200',
+              quantity: '4',
+              subtotal: '100.00',
+              averageCost: costLink,
+            },
+          ],
+        },
+      }),
+    );
+    db.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([laterReceipt, costReceipt]);
+    await service.postDocument('Test', actor(), 'cost-bill-1');
+    expect(db.productAverageCost.createMany).toHaveBeenCalledWith({
+      data: [
+        containing({
+          receiptLineId: costReceipt.id,
+          billLineIndex: 1,
+          unitCost: '18.000000',
+        }),
+        containing({
+          receiptLineId: laterReceipt.id,
+          billLineIndex: 0,
+          unitCost: '20.333333',
+        }),
+      ],
+    });
+  });
+
+  it('only skips verification for an explicitly approved linked draft bill and audits the choice', async () => {
+    db.financeDocument.findFirst.mockResolvedValueOnce(costBill());
+    await service.postDocument('Test', actor(), 'cost-bill-1', {
+      skipAverageCost: true,
+    });
+    expect(postJournal).toHaveBeenCalledTimes(1);
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(db.productAverageCost.createMany).not.toHaveBeenCalled();
+    expect(db.financeDocument.update).toHaveBeenCalledWith(
+      containing({
+        data: containing({ data: containing({ averageCostSkipped: true }) }),
+      }),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      db,
+      'Test',
+      expect.any(Object),
+      'POST',
+      'FinanceDocument',
+      'cost-bill-1',
+      containing({ averageCostSkipped: true }),
+    );
+    db.financeDocument.findFirst.mockResolvedValueOnce(
+      costBill({
+        data: { items: [{ accountCode: '1200', subtotal: '100.00' }] },
+      }),
+    );
+    await expect(
+      service.postDocument('Test', actor(), 'cost-bill-1', {
+        skipAverageCost: true,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(postJournal).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the latest approved as-of value and omits it after a posted supplier memo', async () => {
+    db.product.findFirst.mockResolvedValue({ id: 5, sku: 'SKU-5' });
+    db.productCostHistory.findMany.mockResolvedValue([]);
+    const verified = {
+      asOf: costReceipt.receivedAt,
+      unitCost: d('18.000000'),
+      quantity: 10,
+      carryingValue: d('180.00'),
+      receiptLine: { receipt: { grnNumber: 'GRN-5' } },
+      bill: { number: 'BILL-5', status: 'POSTED', memos: [] },
+    };
+    db.productAverageCost.findFirst
+      .mockResolvedValueOnce(verified)
+      .mockResolvedValueOnce({
+        ...verified,
+        bill: { ...verified.bill, memos: [{ id: 'posted-credit' }] },
+      });
+    await expect(
+      service.costHistory('Test', actor(), 5),
+    ).resolves.toMatchObject({
+      averageCost: {
+        asOf: costReceipt.receivedAt,
+        unitCost: '18.000000',
+        quantity: 10,
+        carryingValue: '180.00',
+        billNumber: 'BILL-5',
+        grnNumber: 'GRN-5',
+      },
+    });
+    await expect(
+      service.costHistory('Test', actor(), 5),
+    ).resolves.toMatchObject({ averageCost: null });
+  });
+
   it.each([
     { amount: '111.00' },
     {
@@ -464,6 +970,163 @@ describe('Phase 3 Finance service business safeguards', () => {
     reason: 'Adjustment',
     submissionKey: 'memo-test',
     ...overrides,
+  });
+  it('fully reverses item revenue across one-cent memos, including signed rounding reclassifications', async () => {
+    const original = document({
+      total: d('0.10'),
+      subtotal: d('0.09'),
+      taxAmount: d('0.01'),
+      data: {
+        items: [
+          { productId: 1, quantity: 1, unitCost: '0.00', subtotal: '0.05' },
+          { productId: 2, quantity: 1, unitCost: '0.00', subtotal: '0.03' },
+          { productId: 3, quantity: 1, unitCost: '0.00', subtotal: '0.01' },
+        ],
+        itemPostingAccounts: {
+          '1': { '4000': '4100' },
+          '3': { '4000': '4300' },
+        },
+      },
+    });
+    const memos: Awaited<ReturnType<FinanceService['createMemo']>>[] = [];
+    db.financeDocument.findFirst.mockImplementation(() =>
+      Promise.resolve({ ...original, memos }),
+    );
+    db.accountingJournal.findUnique.mockResolvedValue({
+      sourceId: original.id,
+      sourceType: original.kind,
+      status: 'POSTED',
+      entries: [
+        ['1300', '0.10', '0.00'],
+        ['2200', '0.00', '0.01'],
+        ['4100', '0.00', '0.05'],
+        ['4000', '0.00', '0.03'],
+        ['4300', '0.00', '0.01'],
+      ].map(([code, debit, credit]) => ({
+        account: { code, company: original.company },
+        debit: d(debit),
+        credit: d(credit),
+      })),
+    });
+    for (let index = 0; index < 10; index++) {
+      memos.push(
+        await service.createMemo(
+          'Test',
+          actor(),
+          memoInput({
+            amount: '0.01',
+            submissionKey: `item-credit-${index}`,
+          }),
+        ),
+      );
+    }
+    const debits = new Map<string, Prisma.Decimal>();
+    for (const [, , , journal] of jest.mocked(postJournal).mock.calls) {
+      expect(
+        journal.lines
+          .reduce((net, line) => net.add(line.debit).sub(line.credit), d(0))
+          .toFixed(2),
+      ).toBe('0.00');
+      for (const line of journal.lines) {
+        debits.set(
+          line.code,
+          (debits.get(line.code) ?? d(0)).add(line.debit).sub(line.credit),
+        );
+      }
+    }
+    expect(memos[5].data).toMatchObject({
+      accountAllocations: [
+        { code: '4100', amount: '0.01' },
+        { code: '4000', amount: '0.01' },
+        { code: '4300', amount: '-0.01' },
+      ],
+    });
+    expect([...debits.keys()].sort()).toEqual([
+      '1300',
+      '2200',
+      '4000',
+      '4100',
+      '4300',
+    ]);
+    expect(debits.get('1300')?.toFixed(2)).toBe('-0.10');
+    expect(debits.get('2200')?.toFixed(2)).toBe('0.01');
+    expect(debits.get('4000')?.toFixed(2)).toBe('0.03');
+    expect(debits.get('4100')?.toFixed(2)).toBe('0.05');
+    expect(debits.get('4300')?.toFixed(2)).toBe('0.01');
+    expect(db.accountingMapping.findMany).not.toHaveBeenCalled();
+  });
+  it('posts and reverses a legacy tax-only invoice without reading missing item subtotals', async () => {
+    const original = document({
+      total: d('0.01'),
+      subtotal: d('0'),
+      taxAmount: d('0.01'),
+      data: {
+        items: [{ productId: 1, quantity: 1, unitCost: '0.00' }],
+        itemPostingAccounts: { '1': { '4000': '4100' } },
+      },
+    });
+    db.financeDocument.findFirst
+      .mockResolvedValueOnce({ ...original, status: 'DRAFT' })
+      .mockResolvedValue(original);
+    db.accountingMapping.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          kind: 'ITEM_SALES',
+          sourceId: '1',
+          account: {
+            code: '4100',
+            type: 'REVENUE',
+            company: 'Test',
+            active: true,
+          },
+        },
+      ]);
+
+    await service.postDocument('Test', actor(), 'invoice-1');
+    await service.createMemo('Test', actor(), memoInput({ amount: '0.01' }));
+
+    expect(
+      jest
+        .mocked(postJournal)
+        .mock.calls.map(([, , , journal]) => journal.lines),
+    ).toEqual([
+      [
+        { code: '1300', debit: '0.01', credit: '0.00' },
+        { code: '2200', debit: '0.00', credit: '0.01' },
+      ],
+      [
+        { code: '1300', debit: '0.00', credit: '0.01' },
+        { code: '2200', debit: '0.01', credit: '0.00' },
+      ],
+    ]);
+  });
+  it('rejects payments and memos whose frozen item accounts disagree with the original journal', async () => {
+    db.financeDocument.findFirst.mockResolvedValue(
+      document({
+        data: {
+          items: [
+            {
+              productId: 1,
+              quantity: 2,
+              unitCost: '25.00',
+              subtotal: '100.00',
+            },
+          ],
+          itemPostingAccounts: { '1': { '4000': '4100' } },
+        },
+      }),
+    );
+    // The saved journal still shows the revenue posted to account 4000.
+    await expect(
+      service.createMemo('Test', actor(), memoInput()),
+    ).rejects.toThrow('could not be verified');
+    await expect(
+      service.createPayment('Test', actor(), payment()),
+    ).rejects.toThrow('could not be verified');
+    expect(db.financeDocument.create).not.toHaveBeenCalled();
+    expect(db.financePayment.create).not.toHaveBeenCalled();
+    expect(postJournal).not.toHaveBeenCalled();
   });
   it('returns an exact memo replay without another number, document, journal or audit', async () => {
     const first = await service.createMemo('Test', actor(), memoInput());

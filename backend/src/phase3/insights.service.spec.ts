@@ -167,6 +167,40 @@ describe('Phase 3 service and permitted executive reporting', () => {
     expect(database.product.findMany).not.toHaveBeenCalled();
   });
 
+  it('distinguishes missing, zero, and approved landed unit costs in valuation', async () => {
+    database.warehouseStock.groupBy.mockResolvedValue(
+      [1, 2, 3].map((productId) => ({ productId, _sum: { quantity: 3 } })),
+    );
+    database.warehouseLot.groupBy.mockResolvedValue([]);
+    database.product.findMany.mockResolvedValue([
+      { id: 1, purchasePrice: null, landedCostReference: null },
+      { id: 2, purchasePrice: 0, landedCostReference: null },
+      {
+        id: 3,
+        purchasePrice: null,
+        landedCostReference: new Prisma.Decimal('4.555'),
+      },
+    ]);
+    const report = await service.report(
+      'Olten',
+      actor(['Finance'], { finance: true }),
+      'inventory-valuation',
+    );
+    expect(report.rows).toMatchObject([
+      { unitCost: null, value: null, costBasis: 'Missing cost reference' },
+      {
+        unitCost: '0.000000',
+        value: '0.00',
+        costBasis: 'Manual purchase reference',
+      },
+      {
+        unitCost: '4.555000',
+        value: '13.67',
+        costBasis: 'Approved landed reference',
+      },
+    ]);
+  });
+
   it('does not grant legacy administrators or auditors service mutation permission', async () => {
     for (const staff of [actor([]), actor(['Auditor']), actor(['Sales'])]) {
       await expect(

@@ -9,6 +9,46 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const require = createRequire(import.meta.url);
 
+// Undo only the exact inventory additions authorized for the Willcare port.
+// Keep the original payroll/whole-schema hashes and their approval chain intact.
+function withoutApprovedInventorySchema(content) {
+  const approval = JSON.parse(readFileSync(new URL('./fixtures/wilcare-nonpayroll-schema-20261127.json', import.meta.url), 'utf8'));
+  assert.equal(approval.targetBaselineCommit, 'b1d2a04615a58b3e0ff6fe80285d0a22621b3ee5');
+  assert.equal(approval.sourceCommit, '6d6b28c');
+  assert.deepEqual(Object.keys(approval.addedFieldLines), ['Product', 'Supplier', 'GoodsReceiptLine', 'WarehouseLot', 'InventoryMovement']);
+  assert.deepEqual(Object.keys(approval.replacedFieldLines), ['Product']);
+  assert.deepEqual(Object.keys(approval.addedModels), ['ProductAverageCost']);
+  let schema = content;
+  for (const [model, fields] of Object.entries(approval.addedFieldLines)) {
+    const models = [...schema.matchAll(new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'gm'))];
+    assert.equal(models.length, 1, `The approved ${model} model must occur once`);
+    const original = models[0][0];
+    let block = original;
+    for (const field of fields) {
+      assert.equal(block.split('\n').filter(line => line === field).length, 1, `${model}: exact added field occurs once inside its model: ${field}`);
+      block = block.replace(`\n${field}\n`, '\n');
+    }
+    for (const replacement of approval.replacedFieldLines[model] ?? []) {
+      assert.equal(block.split('\n').filter(line => line === replacement.after).length, 1, `${model}: nullable purchase price occurs once`);
+      assert.equal(block.split('\n').filter(line => line === replacement.before).length, 0);
+      block = block.replace(`\n${replacement.after}\n`, `\n${replacement.before}\n`);
+    }
+    // The movement index added this one blank line before the original closing brace.
+    if (model === 'InventoryMovement') {
+      assert.ok(block.endsWith('\n\n}'));
+      block = block.slice(0, -3) + '\n}';
+    }
+    schema = schema.replace(original, block);
+  }
+  for (const [model, lines] of Object.entries(approval.addedModels)) {
+    const models = [...schema.matchAll(new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'gm'))];
+    assert.equal(models.length, 1, `The added ${model} model must occur once`);
+    assert.equal(models[0][0], lines.join('\n'), `${model}: the entire added model is fixed to the reviewed inventory definition`);
+    schema = schema.replace(models[0][0], '');
+  }
+  return schema;
+}
+
 test('workspace shell provides accessible navigation, company context and a skip target', () => {
   const source = readFileSync(new URL('../src/components/ErpShell.tsx', import.meta.url), 'utf8');
   const exports = {};
@@ -80,7 +120,7 @@ test('approved rest-day calculator and profile changes preserve the other protec
       assert.deepEqual(workflowApproved.addedSettingsField, { model: 'Settings', name: 'payrollDefaults', type: 'Json?' });
       assert.match(content, /model Settings \{[^}]*\n  payrollDefaults Json\?\n/);
       assert.equal([...content.matchAll(/^  payrollDefaults Json\?$/gm)].length, 1);
-      const protectedSchema = [...entry.ApprovedAllocationModels, ...entry.ApprovedPresentationModels].reduce((text, name) => text.replace(new RegExp(`model ${name} \\{[\\s\\S]*?\\n\\}`, 'g'), ''), content).replace(/^  navigation CompanyNavigation\?\n/m, '').replace(/^  payrollDefaults Json\?\n/m, '').replace(/\n{3,}/g, '\n\n');
+      const protectedSchema = [...entry.ApprovedAllocationModels, ...entry.ApprovedPresentationModels].reduce((text, name) => text.replace(new RegExp(`model ${name} \\{[\\s\\S]*?\\n\\}`, 'g'), ''), withoutApprovedInventorySchema(content)).replace(/^  navigation CompanyNavigation\?\n/m, '').replace(/^  payrollDefaults Json\?\n/m, '').replace(/\n{3,}/g, '\n\n');
       assert.equal(createHash('sha256').update(protectedSchema).digest('hex').toUpperCase(), entry.ProtectedSchemaSHA256, 'All schema models outside approved finance metadata and shared menu settings remain unchanged');
     } else if (entry.File.replaceAll('\\', '/') === 'backend/src/employees/attendance-calculator.ts') {
       assert.equal(approved.previousCalculatorSHA256, entry.SHA256);

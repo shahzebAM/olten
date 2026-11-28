@@ -1,7 +1,16 @@
+import '../environment';
 import { Injectable, Logger } from '@nestjs/common';
-import { GoogleGenAI, MediaResolution, ThinkingLevel, Type } from '@google/genai';
-import type { File as GeminiFile, GenerateContentConfig, Part } from '@google/genai';
-import * as dotenv from 'dotenv';
+import {
+  GoogleGenAI,
+  MediaResolution,
+  ThinkingLevel,
+  Type,
+} from '@google/genai';
+import type {
+  File as GeminiFile,
+  GenerateContentConfig,
+  Part,
+} from '@google/genai';
 import * as mammoth from 'mammoth';
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
@@ -12,8 +21,6 @@ import type { ExtractedExpiry } from './expiry-extractor.service';
 import { ExpiryExtractorService } from './expiry-extractor.service';
 import { parseIsoDate } from './expiry-date.utils';
 import { readPdfExpiryText } from './pdf-expiry-text';
-
-dotenv.config();
 
 export interface IndexedGeminiFile {
   fileUri: string;
@@ -323,20 +330,33 @@ CRITICAL RULES:
     } : null;
   }
 
-  async uploadFileToGemini(filePath: string, mimeType: string, displayName: string) {
+  async uploadFileToGemini(
+    source: string | Buffer,
+    mimeType: string,
+    displayName: string,
+  ) {
     let uploadResult: GeminiFile | undefined;
     try {
       const normalizedMimeType = this.normalizeMimeType(mimeType, displayName);
-      let uploadSource: string | Blob = filePath;
+      let uploadSource: string | Blob;
       let uploadMimeType = normalizedMimeType;
       if (normalizedMimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
         // Gemini cannot index Office ZIP bytes as a native document. Keep the
         // original in Drive and index its readable body/header/footer content.
-        const parts = await this.docxParts(await readFile(filePath));
-        const text = parts.filter(part => part.text).map(part => part.text).join('\n');
+        const parts = await this.docxParts(
+          typeof source === 'string' ? await readFile(source) : source,
+        );
+        const text = parts
+          .filter((part) => part.text)
+          .map((part) => part.text)
+          .join('\n');
         uploadMimeType = 'text/plain';
         uploadSource = new Blob([text], { type: uploadMimeType });
-      }
+      } else
+        uploadSource =
+          typeof source === 'string'
+            ? source
+            : new Blob([new Uint8Array(source)], { type: uploadMimeType });
       uploadResult = await this.ai.files.upload({
         file: uploadSource,
         config: { mimeType: uploadMimeType, displayName },

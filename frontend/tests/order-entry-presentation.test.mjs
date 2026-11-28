@@ -4,14 +4,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-// Captured from the existing order modules before the responsive presentation
-// changes. Preserve handlers, requests, numbering, permissions and financial
-// expressions while permitting the new screen-only classes and control labels.
+// Keep handlers, requests, numbering, permissions and financial expressions
+// stable while permitting screen-only classes and control labels. The OS
+// baseline includes the approved VAT display and compact order grid.
 const baseline = {
   CreateOSModule: {
-    code: 'ad0488f7ce5132b58857515c30d265eb8305aa04b235e5b27cb6671525995487',
+    code: 'b3d52a900c47eb878b60f58889ac1e730238d1099d92bcb58d6099a24e87ac58',
     documentMarker: '{/* FINALIZED PRINT MODAL */}',
-    documents: 'f893ea5b36da91308870ed2b442942166cd41d4b565a910823abb9caf30e69e4',
+    documents: 'db549a2097fc23cf2097106d47140cd72b5e4835e0c3b2dd35b6da5514dbe2ba',
   },
   PurchaseOrdersModule: {
     code: '3c6581434a6ae6d9a3db95035711c7a61bd0ad5e4da6f68ae817b21046dc1870',

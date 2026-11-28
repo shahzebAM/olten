@@ -23,7 +23,12 @@ function mockDatabase() {
     product: { findFirst: jest.fn(), findMany: jest.fn() },
     customer: { findFirst: jest.fn(), findMany: jest.fn() },
     supplier: { findFirst: jest.fn(), findMany: jest.fn() },
-    accountingJournal: { findMany: jest.fn() },
+    accountingJournal: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+    },
     accountingMapping: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -128,6 +133,333 @@ describe('Internal Books accounting safeguards', () => {
     mockClient.importSequence.upsert.mockResolvedValue({ value: 1 });
     service = new BooksService();
   });
+  it('uses a submission key for manual journal retries and preserves line memos', async () => {
+    const accounts = DEFAULT_ACCOUNTS.map(([code, name, type]) => ({
+      id: `account-${code}`,
+      company: 'Surgicom',
+      code,
+      name,
+      type,
+      active: true,
+    }));
+    mockClient.ledgerAccount.findUnique.mockImplementation(
+      ({ where }: { where: { company_code: { code: string } } }) =>
+        Promise.resolve(
+          accounts.find((account) => account.code === where.company_code.code),
+        ),
+    );
+    mockClient.ledgerAccount.findMany.mockResolvedValue(
+      accounts.filter((account) => ['1300', '4000'].includes(account.code)),
+    );
+    mockClient.accountingJournal.findUnique.mockResolvedValue(null);
+    mockClient.accountingJournal.create.mockResolvedValue({ id: 'journal-1' });
+    await expect(
+      service.createJournal('Surgicom', finance, {
+        date: '2026-11-12',
+        submissionKey: 'receipt-1',
+        memo: 'Receipt summary',
+        lines: [
+          {
+            code: '1300',
+            debit: '10.00',
+            credit: '0',
+            memo: '  Customer receipt  ',
+          },
+          {
+            code: '4000',
+            debit: '0',
+            credit: '10.00',
+            memo: 'Sale of supplies',
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({ id: 'journal-1' });
+    expect(mockClient.accountingJournal.create).toHaveBeenCalledWith(
+      containing({
+        data: containing({
+          sourceKey: 'MANUAL:receipt-1',
+          number: 'JRN-01-11/12/2026',
+          memo: 'Receipt summary',
+          entries: {
+            create: [
+              containing({ memo: 'Customer receipt' }),
+              containing({ memo: 'Sale of supplies' }),
+            ],
+          },
+        }),
+      }),
+    );
+  });
+
+  describe('same-day manual journal corrections', () => {
+    const accounts = DEFAULT_ACCOUNTS.map(([code, name, type]) => ({
+      id: `account-${code}`,
+      company: 'Surgicom',
+      code,
+      name,
+      type,
+      active: true,
+    }));
+    const original = {
+      id: 'journal-original',
+      company: 'Surgicom',
+      date: new Date('2026-11-20'),
+      createdAt: new Date('2026-11-20T16:00:00Z'),
+      number: 'JRN-01-11/20/2026',
+      sourceType: 'MANUAL',
+      status: 'POSTED',
+      memo: 'Original receipt',
+      entries: [
+        { code: '1300', debit: '10.00', credit: '0.00', memo: 'Cash sale' },
+        { code: '4000', debit: '0.00', credit: '10.00', memo: null },
+      ].map((row) => ({
+        account: accounts.find(({ code }) => code === row.code),
+        debit: amount(row.debit),
+        credit: amount(row.credit),
+        memo: row.memo,
+        statementLine: null,
+        _count: { cashClassifications: 0 },
+      })),
+    };
+    const request = {
+      memo: 'Corrected receipt',
+      lines: [
+        { code: '1300', debit: '11.01', credit: '0.00', memo: 'Received' },
+        { code: '4000', debit: '0.00', credit: '11.01', memo: 'Sales' },
+      ],
+    };
+    const stored = new Map<string, Record<string, unknown>>();
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-21T02:00:00Z'));
+      stored.clear();
+      mockClient.accountingJournal.findFirst.mockResolvedValue(original);
+      mockClient.ledgerAccount.findUnique.mockImplementation(
+        ({ where }: { where: { company_code: { code: string } } }) =>
+          Promise.resolve(
+            accounts.find(
+              (account) => account.code === where.company_code.code,
+            ),
+          ),
+      );
+      mockClient.ledgerAccount.findMany.mockResolvedValue(
+        accounts.filter((account) => ['1300', '4000'].includes(account.code)),
+      );
+      mockClient.accountingJournal.findUnique.mockImplementation(
+        ({ where }: { where: { company_sourceKey: { sourceKey: string } } }) =>
+          Promise.resolve(
+            stored.get(where.company_sourceKey.sourceKey) ?? null,
+          ),
+      );
+      mockClient.importSequence.upsert.mockImplementation(() =>
+        Promise.resolve({ value: stored.size + 2 }),
+      );
+      mockClient.accountingJournal.create.mockImplementation(
+        ({
+          data,
+        }: {
+          data: {
+            sourceKey: string;
+            entries: { create: { accountId: string }[] };
+          };
+        }) => {
+          const journal = {
+            ...data,
+            id: `generated-${stored.size + 1}`,
+            status: 'POSTED',
+            entries: data.entries.create.map((entry) => ({
+              ...entry,
+              account: accounts.find(({ id }) => id === entry.accountId),
+            })),
+          };
+          stored.set(data.sourceKey, journal);
+          return Promise.resolve(journal);
+        },
+      );
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('posts a linked same-day reversal and correction, and only audits each successful request once', async () => {
+      const result = await service.correctJournal(
+        'Surgicom',
+        finance,
+        original.id,
+        request,
+      );
+      expect(result).toMatchObject({
+        reversal: 'JRN-02-11/20/2026',
+        journal: {
+          number: 'JRN-03-11/20/2026',
+          corrects: original.number,
+          memo: request.memo,
+        },
+      });
+      expect(mockClient.accountingJournal.create).toHaveBeenNthCalledWith(
+        1,
+        containing({
+          data: containing({
+            company: original.company,
+            sourceType: 'MANUAL_REVERSAL',
+            sourceId: original.id,
+            date: original.date,
+            entries: {
+              create: [
+                containing({
+                  debit: amount('0'),
+                  credit: amount('10'),
+                  memo: 'Cash sale',
+                }),
+                containing({
+                  debit: amount('10'),
+                  credit: amount('0'),
+                  memo: null,
+                }),
+              ],
+            },
+          }),
+        }),
+      );
+      expect(mockClient.accountingJournal.create).toHaveBeenNthCalledWith(
+        2,
+        containing({
+          data: containing({
+            company: original.company,
+            sourceType: 'MANUAL_CORRECTION',
+            sourceId: original.id,
+            date: original.date,
+            entries: {
+              create: [
+                containing({ debit: amount('11.01') }),
+                containing({ credit: amount('11.01') }),
+              ],
+            },
+          }),
+        }),
+      );
+      expect(mockClient.erpAuditLog.create).toHaveBeenLastCalledWith(
+        containing({
+          data: containing({
+            action: 'UPDATE',
+            entityId: original.id,
+            details: containing({
+              number: original.number,
+              reversal: 'JRN-02-11/20/2026',
+              corrected: 'JRN-03-11/20/2026',
+            }),
+          }),
+        }),
+      );
+      await expect(
+        service.correctJournal('Surgicom', finance, original.id, request),
+      ).resolves.toEqual(result);
+      await expect(
+        service.correctJournal('Surgicom', finance, original.id, {
+          ...request,
+          memo: 'Concurrent edit',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mockClient.accountingJournal.create).toHaveBeenCalledTimes(2);
+      expect(mockClient.erpAuditLog.create).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      { sourceType: 'INVOICE' },
+      { sourceType: 'MANUAL_REVERSAL' },
+      { createdAt: new Date('2026-11-20T15:59:59Z') },
+      {
+        entries: [{ ...original.entries[0], statementLine: { id: 'matched' } }],
+      },
+      {
+        entries: [
+          { ...original.entries[0], _count: { cashClassifications: 1 } },
+        ],
+      },
+    ])(
+      'guards generated, older, matched and classified originals (%j)',
+      async (patch) => {
+        mockClient.accountingJournal.findFirst.mockResolvedValue({
+          ...original,
+          ...patch,
+        });
+        await expect(
+          service.correctJournal('Surgicom', finance, original.id, request),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(mockClient.accountingJournal.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('scopes the original lookup and respects Books write access', async () => {
+      mockClient.accountingJournal.findFirst.mockResolvedValue(null);
+      await expect(
+        service.correctJournal('Surgicom', finance, original.id, request),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockClient.accountingJournal.findFirst).toHaveBeenCalledWith(
+        containing({ where: { id: original.id, company: 'Surgicom' } }),
+      );
+      await expect(
+        service.correctJournal(
+          'Surgicom',
+          { ...finance, modules: { books: true, erpRoles: ['Auditor'] } },
+          original.id,
+          request,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockClient.accountingJournal.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects unchanged entries even when the rows are reordered', async () => {
+      await expect(
+        service.correctJournal('Surgicom', finance, original.id, {
+          memo: original.memo,
+          lines: [
+            { code: '4000', debit: '0', credit: '10' },
+            { code: '1300', debit: '10', credit: '0', memo: 'Cash sale' },
+          ],
+        }),
+      ).rejects.toThrow('Change the journal description or entries');
+      expect(mockClient.accountingJournal.create).not.toHaveBeenCalled();
+    });
+
+    it.each(['MANUAL', 'MANUAL_REVERSAL'])(
+      'keeps %s correction history out of bank reconciliation matches',
+      async (sourceType) => {
+        mockClient.ledgerEntry.findFirst.mockResolvedValue({
+          ...entry,
+          journal: { ...entry.journal, id: original.id, sourceType },
+        });
+        mockClient.accountingJournal.findUnique.mockResolvedValue({
+          id: 'corrected',
+        });
+        await expect(
+          service.matchStatementLine('Surgicom', finance, reconciliation.id, {
+            lineId: line.id,
+            ledgerEntryId: entry.id,
+          }),
+        ).rejects.toThrow('Match the corrected journal entry');
+        expect(mockClient.bankStatementLine.update).not.toHaveBeenCalled();
+      },
+    );
+  });
+  it.each([123, false, {}, [], 'm'.repeat(2001)])(
+    'rejects an invalid manual entry memo before opening a transaction (%j)',
+    async (memo) => {
+      await expect(
+        service.createJournal('Surgicom', finance, {
+          date: '2026-11-12',
+          reference: 'receipt-1',
+          memo: 'Receipt summary',
+          lines: [
+            { code: '1300', debit: '10.00', credit: '0', memo },
+            { code: '4000', debit: '0', credit: '10.00' },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockClient.$transaction).not.toHaveBeenCalled();
+      expect(mockClient.accountingJournal.create).not.toHaveBeenCalled();
+    },
+  );
   it('rejects all writes for an Auditor before opening a transaction', async () => {
     await expect(
       service.initialize('Surgicom', {
@@ -164,6 +496,218 @@ describe('Internal Books accounting safeguards', () => {
     expect(mockClient.$transaction).not.toHaveBeenCalled();
     expect(mockClient.ledgerAccount.create).not.toHaveBeenCalled();
   });
+  describe('account hierarchy', () => {
+    const account = {
+      id: 'supplies',
+      company: 'Surgicom',
+      code: '6110',
+      name: 'Office supplies',
+      type: 'EXPENSE',
+      active: true,
+      parentAccountId: null,
+      description: null,
+      note: null,
+    };
+    const parent = {
+      ...account,
+      id: 'office',
+      code: '6100',
+      name: 'Office expenses',
+    };
+    const subaccount = {
+      code: account.code,
+      name: account.name,
+      type: account.type,
+      parentAccountId: parent.id,
+      description: 'Stationery and supplies',
+      note: 'Managed by Finance',
+    };
+
+    beforeEach(() => {
+      mockClient.ledgerAccount.findUnique.mockResolvedValue(null);
+      mockClient.ledgerAccount.findFirst.mockResolvedValue(parent);
+      mockClient.ledgerAccount.findMany.mockResolvedValue([]);
+    });
+
+    it('creates a postable subaccount under a same-type active parent and records its metadata in the audit log', async () => {
+      const saved = { ...account, ...subaccount };
+      mockClient.ledgerAccount.create.mockResolvedValue(saved);
+      await expect(
+        service.createAccount('Surgicom', finance, subaccount),
+      ).resolves.toEqual(saved);
+      expect(mockClient.ledgerAccount.findFirst).toHaveBeenCalledWith(
+        containing({ where: { company: 'Surgicom', id: parent.id } }),
+      );
+      expect(mockClient.ledgerAccount.create).toHaveBeenCalledWith({
+        data: { company: 'Surgicom', ...subaccount },
+      });
+      expect(mockClient.erpAuditLog.create).toHaveBeenCalledWith(
+        containing({
+          data: containing({
+            action: 'CREATE',
+            entityId: account.id,
+            details: containing({
+              ...subaccount,
+              parentAccount: '6100 · Office expenses',
+            }),
+          }),
+        }),
+      );
+    });
+
+    it.each([
+      [{ ...parent, active: false }, 'active in this workspace'],
+      [{ ...parent, type: 'ASSET' }, 'same account type'],
+      [null, 'active in this workspace'],
+    ] as const)(
+      'rejects an unavailable or wrong-type parent %s',
+      async (candidate, message) => {
+        mockClient.ledgerAccount.findFirst.mockResolvedValue(candidate);
+        await expect(
+          service.createAccount('Surgicom', finance, subaccount),
+        ).rejects.toThrow(message);
+        expect(mockClient.ledgerAccount.create).not.toHaveBeenCalled();
+        expect(mockClient.erpAuditLog.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [4, true],
+      [5, false],
+    ] as const)(
+      'checks the five-level limit with %s ancestors',
+      async (ancestors, accepted) => {
+        for (let index = 0; index < ancestors; index++) {
+          mockClient.ledgerAccount.findFirst.mockResolvedValueOnce({
+            ...parent,
+            parentAccountId: index + 1 < ancestors ? `ancestor-${index}` : null,
+          });
+        }
+        mockClient.ledgerAccount.create.mockResolvedValue(account);
+        const request = service.createAccount('Surgicom', finance, subaccount);
+        if (accepted) await expect(request).resolves.toEqual(account);
+        else await expect(request).rejects.toThrow('five levels');
+        expect(mockClient.ledgerAccount.findFirst).toHaveBeenCalledTimes(
+          ancestors,
+        );
+        expect(mockClient.ledgerAccount.create).toHaveBeenCalledTimes(
+          accepted ? 1 : 0,
+        );
+      },
+    );
+
+    it('moves an existing branch under a different parent without changing its ledger identity', async () => {
+      mockClient.ledgerAccount.findFirst
+        .mockResolvedValueOnce(account)
+        .mockResolvedValueOnce(parent);
+      mockClient.ledgerAccount.findMany.mockResolvedValueOnce([
+        { id: 'child' },
+      ]);
+      const update = {
+        parentAccountId: parent.id,
+        name: 'Renamed supplies',
+        description: 'New details',
+      };
+      const saved = { ...account, ...update };
+      mockClient.ledgerAccount.update.mockResolvedValue(saved);
+      await expect(
+        service.updateAccount('Surgicom', finance, account.id, update),
+      ).resolves.toEqual(saved);
+      expect(mockClient.ledgerAccount.update).toHaveBeenCalledWith({
+        where: { id: account.id },
+        data: update,
+      });
+      expect(mockClient.ledgerAccount.findMany).toHaveBeenCalledWith({
+        where: { company: 'Surgicom', parentAccountId: { in: ['child'] } },
+        select: { id: true },
+      });
+      expect(mockClient.erpAuditLog.create).toHaveBeenCalledWith(
+        containing({
+          data: containing({
+            action: 'UPDATE',
+            entityId: account.id,
+            details: containing({
+              previousParentAccountId: null,
+              parentAccountId: parent.id,
+            }),
+          }),
+        }),
+      );
+    });
+
+    it.each(['self', 'descendant'])(
+      'rejects picking %s as the parent before writing anything',
+      async (choice) => {
+        mockClient.ledgerAccount.findFirst.mockResolvedValueOnce(account);
+        if (choice === 'descendant') {
+          mockClient.ledgerAccount.findFirst.mockResolvedValueOnce({
+            ...parent,
+            parentAccountId: account.id,
+          });
+        }
+        const parentAccountId = choice === 'self' ? account.id : 'descendant';
+        await expect(
+          service.updateAccount('Surgicom', finance, account.id, {
+            parentAccountId,
+          }),
+        ).rejects.toThrow('own subaccounts');
+        expect(mockClient.ledgerAccount.update).not.toHaveBeenCalled();
+        expect(mockClient.erpAuditLog.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects a moved branch if an archived or active descendant would exceed five levels', async () => {
+      mockClient.ledgerAccount.findFirst
+        .mockResolvedValueOnce(account)
+        .mockResolvedValueOnce(parent);
+      for (let index = 0; index < 4; index++)
+        mockClient.ledgerAccount.findMany.mockResolvedValueOnce([
+          { id: `child-${index}` },
+        ]);
+      await expect(
+        service.updateAccount('Surgicom', finance, account.id, {
+          parentAccountId: parent.id,
+        }),
+      ).rejects.toThrow('subaccounts beyond five levels');
+      expect(mockClient.ledgerAccount.update).not.toHaveBeenCalled();
+    });
+
+    it('can move a subaccount to the top level and clear metadata', async () => {
+      mockClient.ledgerAccount.findFirst.mockResolvedValueOnce({
+        ...account,
+        ...subaccount,
+      });
+      const changes = { parentAccountId: null, description: null, note: null };
+      await service.updateAccount('Surgicom', finance, account.id, changes);
+      expect(mockClient.ledgerAccount.update).toHaveBeenCalledWith({
+        where: { id: account.id },
+        data: changes,
+      });
+      expect(mockClient.ledgerAccount.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects account code or type changes and restricts hierarchy edits to Books writers', async () => {
+      await expect(
+        service.updateAccount('Surgicom', finance, account.id, {
+          code: 'another',
+        }),
+      ).rejects.toThrow('code and type are fixed');
+      await expect(
+        service.updateAccount('Surgicom', finance, account.id, {
+          type: 'EQUITY',
+        }),
+      ).rejects.toThrow('code and type are fixed');
+      await expect(
+        service.updateAccount(
+          'Surgicom',
+          { ...finance, modules: { erpRoles: ['Auditor'], books: true } },
+          account.id,
+          { parentAccountId: parent.id },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockClient.$transaction).not.toHaveBeenCalled();
+    });
+  });
   describe('chart of accounts deletion', () => {
     const unused = {
       id: 'custom-account',
@@ -172,7 +716,8 @@ describe('Internal Books accounting safeguards', () => {
       name: 'Unused office supplies',
       type: 'EXPENSE',
       active: true,
-      _count: { entries: 0, mappings: 0, reconciliations: 0 },
+      _count: { entries: 0, mappings: 0, reconciliations: 0, children: 0 },
+      children: [],
     };
     beforeEach(() => {
       mockClient.ledgerAccount.findFirst.mockResolvedValue(unused);
@@ -255,6 +800,32 @@ describe('Internal Books accounting safeguards', () => {
     it('archives an account used as an ACCOUNT reference mapping source', async () => {
       mockClient.accountingMapping.findFirst.mockResolvedValue({
         id: 'mapping-source',
+      });
+      await expect(
+        service.deleteAccount('Surgicom', superAdmin, unused.id),
+      ).resolves.toEqual({ id: unused.id, deleted: false, archived: true });
+      expect(mockClient.ledgerAccount.delete).not.toHaveBeenCalled();
+      expect(mockClient.ledgerAccount.update).toHaveBeenCalledWith({
+        where: { id: unused.id },
+        data: { active: false },
+      });
+    });
+    it('blocks deleting or archiving a parent with an active subaccount', async () => {
+      mockClient.ledgerAccount.findFirst.mockResolvedValue({
+        ...unused,
+        children: [{ id: 'subaccount' }],
+      });
+      await expect(
+        service.deleteAccount('Surgicom', superAdmin, unused.id),
+      ).rejects.toThrow('active subaccounts');
+      expect(mockClient.ledgerAccount.delete).not.toHaveBeenCalled();
+      expect(mockClient.ledgerAccount.update).not.toHaveBeenCalled();
+      expect(mockClient.erpAuditLog.create).not.toHaveBeenCalled();
+    });
+    it('archives a parent whose only references are archived subaccounts', async () => {
+      mockClient.ledgerAccount.findFirst.mockResolvedValue({
+        ...unused,
+        _count: { ...unused._count, children: 1 },
       });
       await expect(
         service.deleteAccount('Surgicom', superAdmin, unused.id),
@@ -390,6 +961,20 @@ describe('Internal Books accounting safeguards', () => {
       expect(mockClient.ledgerAccount.update).not.toHaveBeenCalled();
       expect(mockClient.erpAuditLog.create).not.toHaveBeenCalled();
     });
+    it('requires the active parent before restoring a subaccount', async () => {
+      mockClient.ledgerAccount.findFirst
+        .mockResolvedValueOnce({
+          ...unused,
+          active: false,
+          parentAccountId: 'archived-parent',
+        })
+        .mockResolvedValueOnce({ ...unused, active: false });
+      await expect(
+        service.restoreAccount('Surgicom', superAdmin, unused.id),
+      ).rejects.toThrow('active in this workspace');
+      expect(mockClient.ledgerAccount.update).not.toHaveBeenCalled();
+      expect(mockClient.erpAuditLog.create).not.toHaveBeenCalled();
+    });
     it.each(['Finance', 'Management', 'Auditor', 'Sales'])(
       'rejects restoration by a global Admin with ERP %s before opening a transaction',
       async (role) => {
@@ -446,20 +1031,27 @@ describe('Internal Books accounting safeguards', () => {
       ...bank,
       code: '1000',
       name: 'Bank and cash',
-      _count: { entries: 0, mappings: 0, reconciliations: 0 },
+      parentAccountId: null,
+      _count: { entries: 0, mappings: 0, reconciliations: 0, children: 2 },
+      children: [{ id: 'mapped-source' }],
     };
     const archivedAccount = {
       ...activeAccount,
       id: 'archived-account',
       code: '1300',
       name: 'Accounts receivable',
+      parentAccountId: bank.id,
       active: false,
-      _count: { entries: 1, mappings: 1, reconciliations: 0 },
+      _count: { entries: 1, mappings: 1, reconciliations: 0, children: 0 },
+      children: [],
     };
     const mappedSource = {
       ...activeAccount,
       id: 'mapped-source',
       code: '6200',
+      parentAccountId: bank.id,
+      _count: { entries: 0, mappings: 0, reconciliations: 0, children: 0 },
+      children: [],
     };
     const journal = {
       id: 'journal-1',
@@ -490,14 +1082,16 @@ describe('Internal Books accounting safeguards', () => {
       containing({ where: { company: 'Surgicom' } }),
     );
     expect(result.accounts).toEqual([
-      containing({ id: bank.id, active: true, deleteAction: 'DELETE' }),
+      containing({ id: bank.id, active: true, deleteAction: 'BLOCKED' }),
       containing({
         id: archivedAccount.id,
+        parentAccountId: bank.id,
         active: false,
         deleteAction: 'ARCHIVE',
       }),
       containing({ id: mappedSource.id, deleteAction: 'ARCHIVE' }),
     ]);
+    expect(result.accounts[0]).not.toHaveProperty('children');
     expect(result.trialBalance).toContainEqual(
       containing({
         accountId: archivedAccount.id,

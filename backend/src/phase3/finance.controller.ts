@@ -77,13 +77,23 @@ export class FinanceController {
     return this.finance.createBill(company, request.user, body);
   }
 
+  @Get('suppliers/:id/average-cost-receipts')
+  averageCostReceipts(
+    @Headers('x-company') company: string,
+    @Req() request: Phase3Request,
+    @Param('id') id: string,
+  ) {
+    return this.finance.listAverageCostReceipts(company, request.user, id);
+  }
+
   @Post('documents/:id/post')
   post(
     @Headers('x-company') company: string,
     @Req() request: Phase3Request,
     @Param('id') id: string,
+    @Body() body?: unknown,
   ) {
-    return this.finance.postDocument(company, request.user, id);
+    return this.finance.postDocument(company, request.user, id, body);
   }
 
   @Post('memos')

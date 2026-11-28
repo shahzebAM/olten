@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { getApiAuthHeaders } from '../lib/apiSession';
-import { roundSalesLine, salesTotals } from '../lib/salesAmounts';
+import { roundSalesLine, salesLinesWithVat, salesTotals } from '../lib/salesAmounts';
 import { useInvisibleScanner } from '../lib/useInvisibleScanner';
 import './order-entry-workspace.css';
 
@@ -339,10 +339,18 @@ export default function CreateOSModule({ selectedCompany, loginUsername, API_BAS
     } catch (e) { console.warn("Failed to refresh stock.", e); } finally { setIsRefreshingStock(false); }
   };
 
-  const decimalTotals = salesTotals(draftItems.map(item => roundSalesLine(item.requestedQty, item.unitPrice)), isVatApplied, vatRate);
+  const draftLines = draftItems.map(item => ({
+    unitPrice: item.unitPrice,
+    lineTotal: docType === 'OS' ? roundSalesLine(item.requestedQty, item.unitPrice) : item.lineTotal || 0,
+  }));
+  const decimalTotals = salesTotals(draftLines.map(line => line.lineTotal), isVatApplied, vatRate);
   const subtotal = docType === 'OS' ? decimalTotals.subtotal : Math.round(draftItems.reduce((acc, item) => acc + (item.lineTotal || 0), 0) * 100) / 100;
   const vatAmount = docType === 'OS' ? decimalTotals.vatAmount : isVatApplied ? Math.round((subtotal * vatRate) * 100) / 100 : 0;
   const grandTotal = docType === 'OS' ? decimalTotals.grandTotal : Math.round((subtotal + vatAmount) * 100) / 100;
+  const draftVatLines = isVatApplied ? salesLinesWithVat(draftLines, subtotal, vatAmount, vatRate) : undefined;
+  const finalizedVatLines = finalizedOs && (finalizedOs.vatApplied ?? finalizedOs.isVatApplied)
+    ? salesLinesWithVat(finalizedOs.items, finalizedOs.subtotal, finalizedOs.vatAmount, finalizedOs.vatRate ?? vatRate)
+    : undefined;
   
   const isFormValid = selectedCustomer && osNumber.trim() !== '' && draftItems.length > 0 && draftItems.every(i => {
     const q = Number(i.requestedQty);
@@ -661,84 +669,74 @@ const handleSubmit = async () => {
           </div>
 
           <div className="order-os-lines flex-1 overflow-auto bg-slate-50/30 relative flex flex-col" role="region" aria-label="Order items" tabIndex={0}>
-            <table className="w-full text-left border-collapse whitespace-nowrap text-sm min-w-[900px] flex-1">
-              <thead className="sticky top-0 bg-slate-50 shadow-sm z-20">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
+              <colgroup>
+                <col className="order-line-code" />
+                <col className="order-line-site" />
+                <col className="order-line-qty" />
+                <col />
+                <col className="order-line-price" />
+                <col className="order-line-total" />
+                <col className="order-line-action" />
+              </colgroup>
+              <thead className="sticky top-0 z-20">
                 <tr>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-40">SKU</th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-full">PRODUCT DESCRIPTION<button onClick={handleRefreshStock} disabled={isRefreshingStock || draftItems.length === 0} className="ml-3 text-indigo-500 hover:text-indigo-700 disabled:opacity-30">{isRefreshingStock ? '↻...' : '↻ SYNC'}</button></th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] text-center w-24">OFF QTY</th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-indigo-600 uppercase tracking-widest text-[10px] text-center w-32 bg-indigo-50/50">REQUESTED</th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] text-right w-36">UNIT PRICE</th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] text-right w-36">LINE TOTAL</th>
-                  <th className="border border-slate-300 py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] text-center w-32">WHSE QTY</th>
-                  <th className="border border-slate-300 py-3 px-3 w-10 text-center"></th>
+                  <th scope="col">Item code</th>
+                  <th scope="col">Site stock</th>
+                  <th scope="col" className="text-center">Qty</th>
+                  <th scope="col">Description<button type="button" onClick={handleRefreshStock} disabled={isRefreshingStock || draftItems.length === 0} className="ml-3 text-indigo-700 hover:text-indigo-900 disabled:opacity-40">{isRefreshingStock ? 'Syncing…' : 'Sync stock'}</button></th>
+                  <th scope="col" className="text-right">{isVatApplied ? 'Unit price incl. VAT' : 'Unit price'}</th>
+                  <th scope="col" className="text-right">{isVatApplied ? 'Total incl. VAT' : 'Total'}</th>
+                  <th scope="col" aria-label="Actions"></th>
                 </tr>
               </thead>
               <tbody className="bg-white">
                 {draftItems.map((item, idx) => {
                   const reqQty = Number(item.requestedQty) || 0;
-                  const effectiveWhseQty = item.selectedWarehouseName ? (item.warehouseBreakdown.find(wb => wb.name === item.selectedWarehouseName)?.quantity || 0) : item.warehouseQty;
+                  const gross = draftVatLines?.[idx];
 
                   return (
-                    <tr key={idx} className="hover:bg-slate-50">
-                      <td className="border border-slate-300 py-2.5 px-4 font-mono text-sm font-bold text-slate-900 uppercase">{item.sku}</td>
-                      <td className="border border-slate-300 py-2.5 px-4 truncate max-w-0 w-full font-bold text-slate-900 uppercase">{item.productName}</td>
-                      <td className={`border border-slate-300 py-2.5 px-4 text-center font-black ${item.officeStock > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{item.officeStock}</td>
-                      
-                      <td className="border border-slate-300 p-0 bg-indigo-50/20 relative">
-                        {/* TYPE="TEXT" FOR QTY FIX */}
-                        <input id={`qty-input-${item.productId}`} type="text" inputMode="numeric" placeholder="0" value={item.requestedQty} onChange={e => handleUpdateQty(idx, e.target.value)} className="w-full h-full px-2 py-3 text-center font-black text-indigo-700 bg-transparent outline-none focus:bg-indigo-50 focus:ring-2 focus:ring-indigo-500 transition-all" />
-                        {item.officeStock !== undefined && reqQty > item.officeStock && <span className="absolute bottom-0 left-0 right-0 text-center text-rose-600 font-bold text-[8px] uppercase tracking-widest bg-rose-50">Short {reqQty - item.officeStock}</span>}
+                    <tr key={item.productId}>
+                      <td className="font-mono font-semibold tabular-nums">{item.sku}</td>
+                      <td>
+                        <select aria-label={`Stock site for ${item.sku}`} value={item.selectedWarehouseName ?? ''} onChange={e => handleSelectWarehouse(idx, e.target.value || null)} className="order-grid-site">
+                          <option value="">All sites · {item.warehouseQty}</option>
+                          {item.warehouseBreakdown.map(site => <option key={site.name} value={site.name}>{site.name} · {site.quantity}</option>)}
+                        </select>
                       </td>
-
-                      <td className="border border-slate-300 p-0 relative bg-white">
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-medium">₱</div>
-                        {/* TYPE="TEXT" FOR DECIMAL PRICE FIX */}
-                        <input type="text" inputMode="decimal" value={item.unitPrice} onChange={e => handleUpdateUnitPrice(idx, e.target.value)} className="w-full h-[48px] pl-6 pr-4 py-3 text-right font-medium text-slate-700 font-mono bg-transparent outline-none focus:bg-indigo-50 focus:ring-2 focus:ring-indigo-500 transition-all" />
-                      </td>
-
-                      <td className="border border-slate-300 py-2.5 px-4 text-right font-black text-slate-900 font-mono">₱{(docType === 'OS' ? roundSalesLine(item.requestedQty, item.unitPrice) : item.lineTotal || 0).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
-
-                      <td className={`border border-slate-300 py-1.5 px-2 text-center relative group`}>
-                        <div className="inline-flex flex-col items-center justify-center cursor-pointer hover:bg-slate-100 p-1 rounded transition-colors w-full">
-                          <span className={`font-black text-sm leading-none ${effectiveWhseQty > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{effectiveWhseQty}</span>
-                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1 truncate max-w-full">{item.selectedWarehouseName || 'All Whse'}</span>
+                      <td className="text-center">
+                        <input id={`qty-input-${item.productId}`} aria-label={`Quantity for ${item.sku}`} type="text" inputMode="numeric" placeholder="0" value={item.requestedQty} onChange={e => handleUpdateQty(idx, e.target.value)} className="order-grid-amount text-center" />
+                        <div className={`text-[10px] ${reqQty > item.officeStock ? 'text-rose-700' : 'text-slate-600'}`}>
+                          {item.officeStock} in office{reqQty > item.officeStock && <> · Short {reqQty - item.officeStock}</>}
                         </div>
-                        {item.warehouseBreakdown && item.warehouseBreakdown.length > 0 && (
-                          <div className="absolute top-full right-0 mt-0.5 w-48 bg-slate-900 text-white rounded-lg shadow-xl p-2 z-30 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
-                            <div className="space-y-0.5 max-h-40 overflow-y-auto">
-                              <button onClick={() => handleSelectWarehouse(idx, null)} className={`w-full flex justify-between items-center text-xs px-2 py-1.5 rounded hover:bg-slate-800 transition-colors ${!item.selectedWarehouseName ? 'bg-slate-800 text-emerald-400' : 'text-slate-300'}`}><span className="truncate pr-2 font-medium">All Whse</span><span className="font-black shrink-0">{item.warehouseQty}</span></button>
-                              {item.warehouseBreakdown.map((wb, i) => (
-                                <button key={i} onClick={() => handleSelectWarehouse(idx, wb.name)} className={`w-full flex justify-between items-center text-xs px-2 py-1.5 rounded hover:bg-slate-800 transition-colors ${item.selectedWarehouseName === wb.name ? 'bg-slate-800 text-emerald-400' : 'text-slate-300'}`}><span className="truncate pr-2 font-medium">{wb.name}</span><span className="font-black shrink-0">{wb.quantity}</span></button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </td>
-
-                      <td className="border border-slate-300 py-2.5 px-3 text-center">
-                        <button type="button" onClick={() => handleRemoveItem(idx)} className="text-slate-300 hover:text-rose-500 font-black transition-colors bg-slate-50 hover:bg-rose-50 p-1.5 rounded-md">✕</button>
+                      <td className="order-grid-description font-semibold">{item.productName}</td>
+                      <td className="text-right">
+                        {gross && item.unitPrice !== '' && <div className="font-semibold tabular-nums">₱{gross.unitPrice.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>}
+                        <label className="order-grid-price-editor">
+                          <span>{isVatApplied ? 'Net ₱' : '₱'}</span>
+                          <input aria-label={`${isVatApplied ? 'Net unit price' : 'Unit price'} for ${item.sku}`} type="text" inputMode="decimal" value={item.unitPrice} onChange={e => handleUpdateUnitPrice(idx, e.target.value)} className="order-grid-amount text-right" />
+                        </label>
+                      </td>
+                      <td className="text-right font-semibold tabular-nums">₱{(gross?.lineTotal ?? draftLines[idx].lineTotal).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="text-center">
+                        <button type="button" aria-label={`Remove ${item.sku}`} onClick={() => handleRemoveItem(idx)} className="text-slate-600 hover:text-rose-700 hover:bg-rose-50 p-1 rounded-md">✕</button>
                       </td>
                     </tr>
                   );
                 })}
 
-               <tr className="bg-white group">
-                  
-              <td className="border border-slate-300 bg-slate-50/50 h-[48px]"></td>
-
-                  <td className="border border-slate-300 relative p-0 h-[48px] w-full">
-                    <div className="absolute inset-0 flex items-center">
+                <tr>
+                  <td className="relative">
                       <input 
-                        type="text" placeholder={draftItems.length === 0 ? "Search to add first product..." : "Add another product..."} value={productSearch}
+                        type="text" aria-label="Search item code or description" placeholder="Find an item" value={productSearch}
                         onChange={e => { setProductSearch(e.target.value); setShowProductDropdown(true); }}
                         onFocus={() => setShowProductDropdown(true)}
                         onBlur={() => setTimeout(() => setShowProductDropdown(false), 200)}
                         onKeyDown={handleSearchKeyDown}
                         disabled={!selectedCustomer}
-                        className="w-full h-full px-4 bg-transparent text-sm font-medium outline-none placeholder:text-slate-400 placeholder:italic disabled:opacity-30 focus:bg-indigo-50/30 transition-colors uppercase"
+                        className="order-grid-amount placeholder:text-slate-500 disabled:opacity-50"
                       />
-                    </div>
                     {showProductDropdown && productSearch.trim().length >= 2 && !isSearchingProducts && (
                       <div ref={searchDropdownRef} className="absolute top-full left-0 mt-1 w-[400px] bg-white border border-slate-300 rounded-lg shadow-2xl max-h-72 overflow-y-auto z-40">
                         {productSearchResults.map((p, i) => (
@@ -757,10 +755,7 @@ const handleSubmit = async () => {
                       </div>
                     )}
                   </td>
-                  <td className="border border-slate-300 bg-slate-50/50"></td><td className="border border-slate-300 bg-slate-50/50"></td><td className="border border-slate-300 bg-slate-50/50"></td><td className="border border-slate-300 bg-slate-50/50"></td><td className="border border-slate-300 bg-slate-50/50"></td><td className="border border-slate-300 bg-slate-50/50"></td>
-                </tr>
-                <tr className="bg-slate-50/10 h-full">
-                  <td className="border border-slate-300 h-full"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td><td className="border border-slate-300"></td>
+                  <td colSpan={6}></td>
                 </tr>
               </tbody>
             </table>
@@ -773,7 +768,7 @@ const handleSubmit = async () => {
                 <span className="font-bold text-slate-700 group-hover:text-slate-900 transition-colors text-xs tracking-widest uppercase">Apply VAT</span>
               </label>
               <div className="text-xs font-bold text-slate-600 uppercase tracking-widest border-l border-slate-400 pl-6">
-                VAT: <span className="font-mono ml-1">₱{vatAmount.toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                {isVatApplied ? 'VAT included' : 'VAT'} <span className="font-mono ml-1">₱{vatAmount.toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
               </div>
             </div>
 
@@ -974,25 +969,24 @@ const handleSubmit = async () => {
 
                 </div>
 
-                {/* Highly Legible & Compacted Table */}
-                <table className="w-full text-left mb-6 border-collapse bg-white">
+                <table className="order-document-lines w-full text-left mb-6 border-collapse bg-white">
                   <thead className="border-y-2 border-black bg-slate-50/50 print:bg-transparent">
                     <tr>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider w-32">SKU</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider">Description</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider w-32">Item code</th>
                       <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-center w-16">Qty</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-28">Unit Price</th>
-                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-32">Amount</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider">Description</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-28">{finalizedVatLines ? 'Unit price incl. VAT' : 'Unit price'}</th>
+                      <th className="py-2 px-2 font-black text-black uppercase text-[11px] tracking-wider text-right w-32">{finalizedVatLines ? 'Total incl. VAT' : 'Total'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-300 print:divide-slate-400">
                     {finalizedOs.items.map((item: any, idx: number) => (
                       <tr key={idx}>
                         <td className="py-2 px-2 font-mono text-[13px] font-black text-black uppercase">{item.sku}</td>
-                        <td className="py-2 px-2 font-bold text-[13px] text-black uppercase leading-tight">{item.productName}</td>
                         <td className="py-2 px-2 text-center font-black text-[13px] text-black">{item.requestedQty}</td>
-                        <td className="py-2 px-2 text-right font-mono text-[13px] font-bold text-black">₱{Number(item.unitPrice).toLocaleString('en-PH', {minimumFractionDigits:2})}</td>
-                        <td className="py-2 px-2 text-right font-black font-mono text-[13px] text-black">₱{Number(item.lineTotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</td>
+                        <td className="py-2 px-2 font-bold text-[13px] text-black uppercase leading-tight">{item.productName}</td>
+                        <td className="py-2 px-2 text-right font-mono text-[13px] font-bold text-black">₱{Number(finalizedVatLines?.[idx].unitPrice ?? item.unitPrice).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-2 px-2 text-right font-black font-mono text-[13px] text-black">₱{Number(finalizedVatLines?.[idx].lineTotal ?? item.lineTotal).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1000,8 +994,8 @@ const handleSubmit = async () => {
 
                 <div className="flex justify-end border-t-2 border-slate-900 pt-4">
                   <div className="w-64 space-y-2">
-                    <div className="flex justify-between text-xs font-bold text-slate-900"><span>Subtotal:</span><span className="font-mono text-sm">₱{Number(finalizedOs.subtotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
-                    <div className="flex justify-between text-xs font-bold text-slate-900 border-b border-slate-300 pb-2"><span>VAT (12%):</span><span className="font-mono text-sm">₱{Number(finalizedOs.vatAmount).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
+                    <div className="flex justify-between text-xs font-bold text-slate-900"><span>{finalizedVatLines ? 'Subtotal excl. VAT' : 'Subtotal'}</span><span className="font-mono text-sm">₱{Number(finalizedOs.subtotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
+                    <div className="flex justify-between text-xs font-bold text-slate-900 border-b border-slate-300 pb-2"><span>{finalizedVatLines ? 'VAT included' : 'VAT'}</span><span className="font-mono text-sm">₱{Number(finalizedOs.vatAmount).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
                     <div className="flex justify-between text-base font-black text-black pt-1"><span>Total:</span><span className={`font-mono text-xl ${finalizedOs.osNumber.startsWith('FO') ? 'text-teal-800' : 'text-indigo-800'}`}>₱{Number(finalizedOs.grandTotal).toLocaleString('en-PH', {minimumFractionDigits:2})}</span></div>
                   </div>
                 </div>

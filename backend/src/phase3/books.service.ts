@@ -15,8 +15,16 @@ import {
   designateCashAccount,
   classifyCashEntry,
 } from './cash-flow';
-import { POSTING_ROLES, postingAccounts } from './posting-accounts';
+import {
+  assertNotProductInventoryAccount,
+  POSTING_ROLES,
+  postingAccounts,
+} from './posting-accounts';
 import { inventoryReconciliation } from './inventory-reconciliation';
+import {
+  getProductPostingAccounts,
+  saveProductPostingAccounts,
+} from './product-posting-accounts';
 import {
   Actor,
   assertApproval,
@@ -24,6 +32,8 @@ import {
   DEFAULT_ACCOUNTS,
   hasAccess,
   initializeAccounts,
+  journalEntryMemo,
+  journalLineSignatures,
   money,
   nextNumber,
   postJournal,
@@ -37,18 +47,31 @@ const accountTypes = [
   'REVENUE',
   'EXPENSE',
 ] as const;
+const accountLevels = 5;
 const accountUsageInclude = {
-  _count: { select: { entries: true, mappings: true, reconciliations: true } },
-} as const;
-function accountDeleteAction(
-  account: {
-    _count: { entries: number; mappings: number; reconciliations: number };
+  _count: {
+    select: {
+      entries: true,
+      mappings: true,
+      reconciliations: true,
+      children: true,
+    },
   },
+  children: { where: { active: true }, select: { id: true }, take: 1 },
+} as const;
+type AccountUsage = Prisma.LedgerAccountGetPayload<{
+  include: typeof accountUsageInclude;
+}>;
+
+function accountDeleteAction(
+  { _count, children }: Pick<AccountUsage, '_count' | 'children'>,
   isMappingSource: boolean,
-): 'DELETE' | 'ARCHIVE' {
-  return account._count.entries ||
-    account._count.mappings ||
-    account._count.reconciliations ||
+): 'DELETE' | 'ARCHIVE' | 'BLOCKED' {
+  if (children.length) return 'BLOCKED';
+  return _count.entries ||
+    _count.mappings ||
+    _count.reconciliations ||
+    _count.children ||
     isMappingSource
     ? 'ARCHIVE'
     : 'DELETE';
@@ -58,9 +81,41 @@ const journalInclude = {
     include: {
       account: true,
       statementLine: { select: { id: true, reconciliationId: true } },
+      _count: { select: { cashClassifications: true } },
     },
   },
 } as const;
+const reversalSource = 'MANUAL_REVERSAL';
+const correctionSource = 'MANUAL_CORRECTION';
+type BookJournal = Prisma.AccountingJournalGetPayload<{
+  include: typeof journalInclude;
+}>;
+const correctionKey = (journalId: string) => `${correctionSource}:${journalId}`;
+const manualJournalSource = (sourceType: string) =>
+  ['MANUAL', correctionSource].includes(sourceType);
+
+function journalCanCorrect(journal: BookJournal, postingDay: string) {
+  return (
+    journal.status === 'POSTED' &&
+    manualJournalSource(journal.sourceType) &&
+    v.manilaDay(journal.createdAt) === postingDay &&
+    !journal.entries.some(
+      (entry) =>
+        entry.statementLine ||
+        entry._count.cashClassifications ||
+        !entry.account.active,
+    )
+  );
+}
+
+function manualJournalLines(value: unknown) {
+  return v.rows(value).map((line) => ({
+    code: v.text(line.code, 'Account code', true, 30)!,
+    debit: money(line.debit, 'Debit').toFixed(2),
+    credit: money(line.credit, 'Credit').toFixed(2),
+    memo: journalEntryMemo(line.memo),
+  }));
+}
 const reconciliationInclude = {
   account: true,
   lines: {
@@ -226,6 +281,77 @@ export class BooksService implements OnModuleDestroy {
     return account;
   }
 
+  private async validateAccountParent(
+    tx: Tx,
+    company: string,
+    type: string,
+    parentAccountId: string,
+    accountId?: string,
+  ) {
+    const seen = new Set(accountId ? [accountId] : []);
+    let ancestorId: string | null = parentAccountId;
+    let parent: { code: string; name: string } | undefined;
+    let parentDepth = 0;
+    while (ancestorId !== null) {
+      if (seen.has(ancestorId))
+        throw new BadRequestException(
+          'An account cannot be a subaccount of itself or one of its own subaccounts.',
+        );
+      seen.add(ancestorId);
+      const ancestor: {
+        code: string;
+        name: string;
+        active: boolean;
+        type: string;
+        parentAccountId: string | null;
+      } | null = await tx.ledgerAccount.findFirst({
+        where: { id: ancestorId, company },
+        select: {
+          code: true,
+          name: true,
+          active: true,
+          type: true,
+          parentAccountId: true,
+        },
+      });
+      if (!ancestor || !ancestor.active)
+        throw new BadRequestException(
+          'The parent account and its parents must be active in this workspace.',
+        );
+      if (ancestor.type !== type)
+        throw new BadRequestException(
+          'A subaccount must have the same account type as its parent.',
+        );
+      parent ??= { code: ancestor.code, name: ancestor.name };
+      ancestorId = ancestor.parentAccountId;
+      parentDepth++;
+      if (parentDepth >= accountLevels)
+        throw new BadRequestException(
+          'Accounts can be nested up to five levels.',
+        );
+    }
+
+    if (accountId) {
+      let levelIds = [accountId];
+      for (
+        let level = parentDepth + 1;
+        level <= accountLevels && levelIds.length;
+        level++
+      ) {
+        const children = await tx.ledgerAccount.findMany({
+          where: { company, parentAccountId: { in: levelIds } },
+          select: { id: true },
+        });
+        levelIds = children.map(({ id }) => id);
+      }
+      if (levelIds.length)
+        throw new BadRequestException(
+          'Moving this account would place its subaccounts beyond five levels.',
+        );
+    }
+    return parent;
+  }
+
   async overview(company: string) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -244,7 +370,6 @@ export class BooksService implements OnModuleDestroy {
             where: { company },
             include: accountUsageInclude,
             orderBy: { code: 'asc' },
-            take: 1000,
           }),
           tx.accountingJournal.findMany({
             where: { company },
@@ -299,15 +424,64 @@ export class BooksService implements OnModuleDestroy {
         const mappingSources = new Set(
           accountSources.map((row) => row.sourceId),
         );
+        const postingDay = v.manilaDay(new Date());
+        const correctionIds = journals
+          .filter((journal) =>
+            [reversalSource, correctionSource].includes(journal.sourceType),
+          )
+          .map((journal) => journal.sourceId);
+        const correctionKeys = journals
+          .filter((journal) => manualJournalSource(journal.sourceType))
+          .map((journal) => correctionKey(journal.id));
+        const links =
+          correctionIds.length || correctionKeys.length
+            ? await tx.accountingJournal.findMany({
+                where: {
+                  company,
+                  OR: [
+                    { id: { in: correctionIds } },
+                    { sourceKey: { in: correctionKeys } },
+                  ],
+                },
+                select: {
+                  id: true,
+                  number: true,
+                  sourceType: true,
+                  sourceId: true,
+                },
+              })
+            : [];
+        const references = new Map(links.map(({ id, number }) => [id, number]));
+        const replacements = new Map(
+          [...journals, ...links]
+            .filter((journal) => journal.sourceType === correctionSource)
+            .map(({ sourceId, number }) => [sourceId, number]),
+        );
         return {
-          accounts: accounts.map(({ _count, ...account }) => ({
+          accounts: accounts.map(({ _count, children, ...account }) => ({
             ...account,
             deleteAction: accountDeleteAction(
-              { ...account, _count },
+              { _count, children },
               mappingSources.has(account.id),
             ),
           })),
-          journals,
+          journals: journals.map((journal) => {
+            const correctedBy = replacements.get(journal.id);
+            const original = references.get(journal.sourceId);
+            return {
+              ...journal,
+              ...(journalCanCorrect(journal, postingDay) && !correctedBy
+                ? { canCorrect: true }
+                : {}),
+              ...(correctedBy ? { correctedBy } : {}),
+              ...(original && journal.sourceType === correctionSource
+                ? { corrects: original }
+                : {}),
+              ...(original && journal.sourceType === reversalSource
+                ? { reverses: original }
+                : {}),
+            };
+          }),
           mappings,
           reconciliations,
           mappingSources: {
@@ -401,8 +575,25 @@ export class BooksService implements OnModuleDestroy {
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
+    const page = entries.slice(0, limit);
+    const correctionKeys = page
+      .filter((entry) => manualJournalSource(entry.journal.sourceType))
+      .map((entry) => correctionKey(entry.journal.id));
+    const superseded = correctionKeys.length
+      ? await this.prisma.accountingJournal.findMany({
+          where: { company, sourceKey: { in: correctionKeys } },
+          select: { sourceId: true },
+        })
+      : [];
+    const supersededIds = new Set(
+      superseded.map((journal) => journal.sourceId),
+    );
     return {
-      entries: entries.slice(0, limit),
+      entries: page.filter(
+        (entry) =>
+          entry.journal.sourceType !== reversalSource &&
+          !supersededIds.has(entry.journal.id),
+      ),
       nextCursor: entries.length > limit ? entries[limit - 1].id : null,
     };
   }
@@ -416,6 +607,14 @@ export class BooksService implements OnModuleDestroy {
       );
     const name = v.text(input.name, 'Account name', true, 200)!;
     const type = v.choice(input.type, accountTypes, 'account type');
+    const parentAccountId = v.text(
+      input.parentAccountId,
+      'Parent account',
+      false,
+      100,
+    );
+    const description = v.text(input.description, 'Description', false);
+    const note = v.text(input.note, 'Note', false);
     const reserved = DEFAULT_ACCOUNTS.find(
       ([systemCode]) => systemCode === code,
     );
@@ -432,15 +631,109 @@ export class BooksService implements OnModuleDestroy {
         throw new ConflictException(
           'This account code already exists in the workspace.',
         );
+      const parent = parentAccountId
+        ? await this.validateAccountParent(tx, company, type, parentAccountId)
+        : undefined;
       const account = await tx.ledgerAccount.create({
-        data: { company, code, name, type },
+        data: {
+          company,
+          code,
+          name,
+          type,
+          ...(parentAccountId ? { parentAccountId } : {}),
+          ...(description ? { description } : {}),
+          ...(note ? { note } : {}),
+        },
       });
       await audit(tx, company, actor, 'CREATE', 'LedgerAccount', account.id, {
         code,
         name,
         type,
+        ...(parent
+          ? {
+              parentAccountId,
+              parentAccount: `${parent.code} · ${parent.name}`,
+            }
+          : {}),
+        ...(description ? { description } : {}),
+        ...(note ? { note } : {}),
       });
       return account;
+    });
+  }
+
+  async updateAccount(
+    company: string,
+    actor: Actor,
+    id: string,
+    body: unknown,
+  ) {
+    const accountId = v.text(id, 'Account ID', true, 100)!;
+    const input = v.object(body);
+    if ('code' in input || 'type' in input)
+      throw new BadRequestException(
+        'An existing account code and type are fixed.',
+      );
+    const edits = {
+      name:
+        input.name === undefined
+          ? undefined
+          : v.text(input.name, 'Account name', true, 200),
+      parentAccountId:
+        input.parentAccountId === undefined
+          ? undefined
+          : (v.text(input.parentAccountId, 'Parent account', false, 100) ??
+            null),
+      description:
+        input.description === undefined
+          ? undefined
+          : (v.text(input.description, 'Description', false) ?? null),
+      note:
+        input.note === undefined
+          ? undefined
+          : (v.text(input.note, 'Note', false) ?? null),
+    };
+    return this.transaction(company, actor, async (tx) => {
+      const account = await this.account(tx, company, accountId);
+      const data = Object.fromEntries(
+        Object.entries(edits).filter(
+          ([key, value]) =>
+            value !== undefined && value !== account[key as keyof typeof edits],
+        ),
+      ) as Partial<{
+        name: string;
+        parentAccountId: string | null;
+        description: string | null;
+        note: string | null;
+      }>;
+      if (!Object.keys(data).length) return account;
+      const parent = data.parentAccountId
+        ? await this.validateAccountParent(
+            tx,
+            company,
+            account.type,
+            data.parentAccountId,
+            account.id,
+          )
+        : undefined;
+      const updated = await tx.ledgerAccount.update({
+        where: { id: account.id },
+        data,
+      });
+      await audit(tx, company, actor, 'UPDATE', 'LedgerAccount', account.id, {
+        code: account.code,
+        type: account.type,
+        ...data,
+        ...(data.parentAccountId !== undefined
+          ? {
+              previousParentAccountId: account.parentAccountId,
+              parentAccount: parent
+                ? `${parent.code} · ${parent.name}`
+                : 'Top-level account',
+            }
+          : {}),
+      });
+      return updated;
     });
   }
 
@@ -460,6 +753,10 @@ export class BooksService implements OnModuleDestroy {
           throw new NotFoundException('Account not found in this workspace.');
         if (!account.active)
           return { id: account.id, deleted: false, archived: true };
+        if (account.children.length)
+          throw new ConflictException(
+            'Move or archive the active subaccounts before removing this parent account.',
+          );
         const sourceMapping = await tx.accountingMapping.findFirst({
           where: { company, kind: 'ACCOUNT', sourceId: accountId },
           select: { id: true },
@@ -521,6 +818,13 @@ export class BooksService implements OnModuleDestroy {
       if (!account)
         throw new NotFoundException('Account not found in this workspace.');
       if (account.active) return { id: account.id, active: true };
+      if (account.parentAccountId)
+        await this.validateAccountParent(
+          tx,
+          company,
+          account.type,
+          account.parentAccountId,
+        );
       await tx.ledgerAccount.update({
         where: { id: account.id },
         data: { active: true },
@@ -540,23 +844,110 @@ export class BooksService implements OnModuleDestroy {
     const input = v.object(body);
     const date = v.date(input.date, 'Journal date');
     if (!date) throw new BadRequestException('Journal date is required.');
-    const reference = v.text(input.reference, 'Unique reference', true, 150)!;
-    const memo = v.text(input.memo, 'Memo', true, 2000)!;
-    const lines = v.rows(input.lines).map((line) => ({
-      code: v.text(line.code, 'Account code', true, 30)!,
-      debit: money(line.debit, 'Debit').toFixed(2),
-      credit: money(line.credit, 'Credit').toFixed(2),
-    }));
+    const submissionKey = v.text(
+      input.submissionKey ?? input.reference,
+      'Journal submission key',
+      true,
+      150,
+    )!;
+    const memo = v.text(input.memo, 'Journal description', true, 2000)!;
+    const lines = manualJournalLines(input.lines);
     return this.transaction(company, actor, (tx) =>
       postJournal(tx, company, actor, {
-        sourceKey: `MANUAL:${reference}`,
+        sourceKey: `MANUAL:${submissionKey}`,
         sourceType: 'MANUAL',
-        sourceId: reference,
+        sourceId: submissionKey,
         date,
         memo,
         lines,
       }),
     );
+  }
+
+  async correctJournal(
+    company: string,
+    actor: Actor,
+    id: string,
+    body: unknown,
+  ) {
+    const journalId = v.text(id, 'Journal ID', true, 100)!;
+    const input = v.object(body);
+    const memo = v.text(input.memo, 'Journal description', true, 2000)!;
+    const lines = manualJournalLines(input.lines);
+
+    return this.transaction(company, actor, async (tx) => {
+      const journal = await tx.accountingJournal.findFirst({
+        where: { id: journalId, company },
+        include: journalInclude,
+      });
+      if (!journal)
+        throw new NotFoundException('Journal not found in this workspace.');
+      if (!journalCanCorrect(journal, v.manilaDay(new Date())))
+        throw new ConflictException(
+          'Edit a manual journal on its Manila posting day before its entries are matched, classified, or their accounts archived.',
+        );
+      const original = journal.entries.map((entry) => ({
+        code: entry.account.code,
+        debit: entry.debit.toFixed(2),
+        credit: entry.credit.toFixed(2),
+        memo: entry.memo,
+      }));
+      if (
+        memo === journal.memo &&
+        journalLineSignatures(lines) === journalLineSignatures(original)
+      )
+        throw new BadRequestException(
+          'Change the journal description or entries before posting a correction.',
+        );
+
+      // Both source keys are unique per original. Serializable retries plus the
+      // existing posting checks make identical requests safe to replay.
+      const sourceKey = correctionKey(journal.id);
+      const existing = await tx.accountingJournal.findUnique({
+        where: { company_sourceKey: { company, sourceKey } },
+        select: { id: true },
+      });
+      const reversal = await postJournal(tx, company, actor, {
+        sourceKey: `${reversalSource}:${journal.id}`,
+        sourceType: reversalSource,
+        sourceId: journal.id,
+        date: journal.date,
+        memo: `Reversal of ${journal.number}`,
+        lines: original.map((entry) => ({
+          ...entry,
+          debit: entry.credit,
+          credit: entry.debit,
+        })),
+      });
+      const corrected = await postJournal(tx, company, actor, {
+        sourceKey,
+        sourceType: correctionSource,
+        sourceId: journal.id,
+        date: journal.date,
+        memo,
+        lines,
+      });
+      if (!existing)
+        await audit(
+          tx,
+          company,
+          actor,
+          'UPDATE',
+          'AccountingJournal',
+          journal.id,
+          {
+            number: journal.number,
+            reversal: reversal.number,
+            corrected: corrected.number,
+            previousDescription: journal.memo,
+            description: corrected.memo,
+          },
+        );
+      return {
+        reversal: reversal.number,
+        journal: { ...corrected, corrects: journal.number },
+      };
+    });
   }
 
   async setMapping(company: string, actor: Actor, body: unknown) {
@@ -575,6 +966,12 @@ export class BooksService implements OnModuleDestroy {
         throw new BadRequestException(
           'Select a valid posting role and an account with its required type.',
         );
+      if (
+        kind === 'POSTING_ROLE' &&
+        role?.[2] === 'ASSET' &&
+        role[1] !== '1200'
+      )
+        await assertNotProductInventoryAccount(tx, company, account.code);
       const source =
         kind === 'POSTING_ROLE'
           ? { id: sourceId }
@@ -642,6 +1039,24 @@ export class BooksService implements OnModuleDestroy {
       );
       return mapping;
     });
+  }
+
+  productPostingAccounts(company: string, id: number) {
+    return this.prisma.$transaction(
+      (tx) => getProductPostingAccounts(tx, company, id),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  updateProductPostingAccounts(
+    company: string,
+    actor: Actor,
+    id: number,
+    body: unknown,
+  ) {
+    return this.transaction(company, actor, (tx) =>
+      saveProductPostingAccounts(tx, company, actor, id, body),
+    );
   }
 
   async createReconciliation(company: string, actor: Actor, body: unknown) {
@@ -791,6 +1206,22 @@ export class BooksService implements OnModuleDestroy {
       if (entry.statementLine)
         throw new ConflictException(
           'This ledger entry is already matched to another statement line.',
+        );
+      if (
+        entry.journal.sourceType === reversalSource ||
+        (manualJournalSource(entry.journal.sourceType) &&
+          (await tx.accountingJournal.findUnique({
+            where: {
+              company_sourceKey: {
+                company,
+                sourceKey: correctionKey(entry.journal.id),
+              },
+            },
+            select: { id: true },
+          })))
+      )
+        throw new ConflictException(
+          'Match the corrected journal entry instead of the original or reversal.',
         );
       const matched = await tx.bankStatementLine.update({
         where: { id: line.id },

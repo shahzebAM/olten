@@ -200,6 +200,31 @@ describe('GeminiService expiry analysis', () => {
     expect(result.mimeType).toBe('text/plain');
   });
 
+  it('uploads freshly downloaded Drive bytes as a Gemini file without a temporary path', async () => {
+    client.files.upload.mockResolvedValue({
+      name: 'files/fresh',
+      uri: 'uri/fresh',
+      state: 'ACTIVE',
+    });
+    const original = Buffer.from('PDF bytes from Drive');
+    await expect(
+      service.uploadFileToGemini(original, 'application/pdf', 'permit.pdf'),
+    ).resolves.toEqual({
+      fileId: 'files/fresh',
+      fileUri: 'uri/fresh',
+      mimeType: 'application/pdf',
+    });
+    const request = client.files.upload.mock.calls[0][0] as {
+      file: Blob;
+      config: { displayName: string; mimeType: string };
+    };
+    expect(request.config).toEqual({
+      displayName: 'permit.pdf',
+      mimeType: 'application/pdf',
+    });
+    expect(Buffer.from(await request.file.arrayBuffer())).toEqual(original);
+  });
+
   it('waits until indexed files become ACTIVE before returning their reference', async () => {
     jest.useFakeTimers();
     client.files.upload.mockResolvedValue({ name: 'files/permit', uri: 'uri/permit', state: 'PROCESSING' });

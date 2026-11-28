@@ -42,6 +42,33 @@ export const money = (value: unknown, precision = 2) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: precision,
   }).format(Number(value) || 0);
+export function journalTotals(lines: { debit: string; credit: string }[]) {
+  const cents = (value: string) => {
+    if (!value) return 0n;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  };
+  let debit = 0n;
+  let credit = 0n;
+  for (const line of lines) {
+    const debitCents = cents(line.debit);
+    const creditCents = cents(line.credit);
+    if (debitCents === null || creditCents === null) return null;
+    debit += debitCents;
+    credit += creditCents;
+  }
+  const format = (value: bigint) => {
+    const magnitude = value < 0n ? -value : value;
+    return `${value < 0n ? '-' : ''}${magnitude / 100n}.${String(magnitude % 100n).padStart(2, '0')}`;
+  };
+  return {
+    debit: format(debit),
+    credit: format(credit),
+    difference: format(debit - credit),
+    balanced: debit === credit,
+  };
+}
 export const date = (value: unknown) =>
   value
     ? new Date(String(value)).toLocaleDateString('en-PH', {
@@ -71,7 +98,7 @@ export async function phase3Request<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
-  method: 'GET' | 'POST' | 'DELETE' = body === undefined ? 'GET' : 'POST',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE' = body === undefined ? 'GET' : 'POST',
 ): Promise<T> {
   const authHeaders = getApiAuthHeaders();
   const response = await fetch(`${api}/phase3${path}`, {
@@ -90,7 +117,7 @@ export async function phase3Request<T>(
   )
     expireApiSession();
   const result = await response.json().catch(() => null);
-  if (response.status === 404 && typeof result?.message === 'string' && /^Cannot (GET|POST|DELETE) /.test(result.message)) {
+  if (response.status === 404 && typeof result?.message === 'string' && /^Cannot (GET|POST|PATCH|DELETE) /.test(result.message)) {
     throw new Error('This feature is unavailable on the connected backend version. Deploy the matching backend and database updates, then refresh.');
   }
   if (!response.ok)
@@ -151,11 +178,12 @@ export function usePhase3Data<T>(
     })();
     return () => controller.abort();
   }, [api, company, path, revision, enabled]);
-  const run = async (
+  const run = async <Result = unknown>(
     endpoint: string,
     body: unknown,
     message: string,
-    method: 'POST' | 'DELETE' = 'POST',
+    method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
+    onSuccess?: (result: Result) => void,
   ): Promise<boolean> => {
     if (writing.current) return false;
     writing.current = true;
@@ -163,8 +191,9 @@ export function usePhase3Data<T>(
     setError('');
     setNotice('');
     try {
-      await phase3Request(api, company, endpoint, body, undefined, method);
+      const result = await phase3Request<Result>(api, company, endpoint, body, undefined, method);
       if (alive.current) {
+        onSuccess?.(result);
         setNotice(message);
         refresh();
       }

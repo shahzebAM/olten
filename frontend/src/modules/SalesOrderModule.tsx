@@ -4,7 +4,7 @@ import { getApiAuthHeaders } from '../lib/apiSession';
 interface Customer { id: string; name: string; contact: string; phone: string; email: string; address: string; creditLimit: number; balance: number; }
 interface SOItem { id?: string; productId: number; sku: string; productName: string; quantity: number; unitPrice: number; total: number; }
 interface SalesOrder { id: string; soNumber: string; customerId: string; customer: Customer; date: string; status: 'PENDING' | 'APPROVED' | 'FULFILLED' | 'RETURNED' | 'CANCELLED'; totalAmount: number; items: SOItem[]; user: string; }
-interface Product { id: number; name: string; sku: string; purchasePrice: number; currentStock: number; reorderLevel: number; }
+interface Product { id: number; name: string; sku: string; purchasePrice: number | null; currentStock: number; reorderLevel: number; }
 interface Warehouse { id: string; name: string; }
 
 export default function SalesOrderModule({ selectedCompany, loginUsername, API_BASE_URL, onBack }: any) {

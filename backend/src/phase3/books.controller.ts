@@ -5,6 +5,8 @@ import {
   Get,
   Headers,
   Param,
+  ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -105,6 +107,16 @@ export class BooksController {
     return this.books.deleteAccount(company, request.user, id);
   }
 
+  @Patch('books/accounts/:id')
+  updateAccount(
+    @Headers('x-company') company: string,
+    @Req() request: Phase3Request,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return this.books.updateAccount(company, request.user, id, body);
+  }
+
   @Post('books/accounts/:id/restore')
   restoreAccount(
     @Headers('x-company') company: string,
@@ -123,6 +135,16 @@ export class BooksController {
     return this.books.createJournal(company, request.user, body);
   }
 
+  @Patch('books/journals/:id')
+  correctJournal(
+    @Headers('x-company') company: string,
+    @Req() request: Phase3Request,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return this.books.correctJournal(company, request.user, id, body);
+  }
+
   @Post('books/mappings')
   mapping(
     @Headers('x-company') company: string,
@@ -130,6 +152,29 @@ export class BooksController {
     @Body() body: unknown,
   ) {
     return this.books.setMapping(company, request.user, body);
+  }
+
+  @Get('books/products/:id/posting-accounts')
+  productPostingAccounts(
+    @Headers('x-company') company: string,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.books.productPostingAccounts(company, id);
+  }
+
+  @Post('books/products/:id/posting-accounts')
+  updateProductPostingAccounts(
+    @Headers('x-company') company: string,
+    @Req() request: Phase3Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+  ) {
+    return this.books.updateProductPostingAccounts(
+      company,
+      request.user,
+      id,
+      body,
+    );
   }
 
   @Post('books/reconciliations')

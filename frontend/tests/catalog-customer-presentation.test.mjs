@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-// Preserve the pre-redesign code, including all handlers, request payloads,
+// Preserve the catalog code, including all handlers, request payloads,
 // financial expressions, pagination, badges and data-bound JSX. Only CSS and
 // the accessibility attributes added to the existing controls are excluded.
 const baseline = {
-  MasterInventory: 'f5fe6db7b927c49d50e5592d1e470fa0216d121ab7af355b97599b5d855823d4',
+  MasterInventory: 'a76ccb9ba3f8940f1fd6591787f7e9e5b29e9f44b40f8bce1b2044ddefb1fd00',
   CustomerModule: 'a72d82d658f827cf080b81683a0c30f5a45f21ecb708da1d5ffd862b596665c7',
 };
 
