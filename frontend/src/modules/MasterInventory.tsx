@@ -83,6 +83,51 @@ function ItemField({ label, children, wide = false }: { label: string; children:
   return <label className={`item-editor-field${wide ? ' item-editor-wide' : ''}`}><span>{label}</span>{children}</label>;
 }
 
+function productCategoryName(value: string, categories: string[]) {
+  const name = value.trim();
+  if (!name) return 'General';
+  if (categories.includes(value)) return value;
+  if (categories.includes(name)) return name;
+  const match = name.toLowerCase();
+  return ['General', ...categories].find((category) => category.trim().toLowerCase() === match) ?? name;
+}
+
+function ProductCategoryField({ categories, value, onChange }: {
+  categories: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  const options = ['General', ...categories.filter((category) => category !== 'General' && category.trim())];
+
+  return (
+    <div className="item-editor-category">
+      <ItemField label="Category">
+        <select aria-label="Category" value={newCategory !== null ? '' : value || 'General'} onChange={(event) => {
+          const category = event.target.value;
+          setNewCategory(category === '' ? '' : null);
+          onChange(category);
+        }}>
+          <option value="">Add new category…</option>
+          {options.map((category) => <option key={category} value={category}>{category}</option>)}
+        </select>
+      </ItemField>
+      {newCategory !== null && (
+        <ItemField label="New category name">
+          <input list="category-options" required pattern={'.*\\S.*'} value={newCategory} onChange={(event) => {
+            const name = event.target.value;
+            setNewCategory(name);
+            onChange(productCategoryName(name, categories));
+          }} />
+        </ItemField>
+      )}
+      <datalist id="category-options">
+        {options.map((category) => <option key={category} value={category} />)}
+      </datalist>
+    </div>
+  );
+}
+
 const itemPercent = new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 2 });
 
 interface ImportReceipt {
@@ -934,16 +979,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                 <ItemField label="CMDN number">
                   <input value={productForm.cmdn ?? ''} onChange={(e) => update('cmdn', e.target.value.toUpperCase())} />
                 </ItemField>
-                <div className="item-editor-category">
-                  <ItemField label="Category">
-                    <input list="category-options" value={productForm.category ?? ''} onChange={(e) => update('category', e.target.value)} />
-                  </ItemField>
-                  <button type="button" className="item-editor-secondary" onClick={() => update('category', '')}>Clear</button>
-                  <datalist id="category-options">
-                    <option value="General" />
-                    {uniqueCategories.filter((category) => category !== 'General').map((category) => <option key={category} value={category} />)}
-                  </datalist>
-                </div>
+                <ProductCategoryField categories={uniqueCategories} value={productForm.category ?? ''} onChange={(category) => update('category', category)} />
                 <ItemField label="Unit of measure">
                   <input value={productForm.unit ?? ''} onChange={(e) => update('unit', e.target.value)} />
                 </ItemField>
