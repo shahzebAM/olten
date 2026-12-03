@@ -1290,7 +1290,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   };
 
   return (
-    <div className="directory-workspace catalog-workspace flex h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden">
+    <div className={'directory-workspace catalog-workspace flex h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden' + (activeView === 'products' ? ' catalog-grid-view' : '')}>
       {canFinance && costHistoryProduct && <ProductCostHistory api={API_BASE_URL} company={selectedCompany} product={costHistoryProduct} onClose={() => setCostHistoryProduct(null)} />}
       
       {toast && (
@@ -1431,7 +1431,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
               </div>
 
               {selectedProductIds.length > 0 && (
-                <div className="bg-blue-50 border border-blue-200 p-3 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm animate-in slide-in-from-top-2 shrink-0">
+                <div className="catalog-selection bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between animate-in slide-in-from-top-2 shrink-0">
                   <div className="font-black text-blue-900 uppercase text-xs tracking-widest px-2">{selectedProductIds.length} ITEMS SELECTED</div>
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => openBulkTx('RECEIVE')} className="px-4 py-2 bg-emerald-500 text-white font-bold uppercase text-[10px] rounded-lg shadow-sm hover:bg-emerald-600 transition-colors">Receive</button>
@@ -1448,83 +1448,86 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
               {/* STICKY SCROLLING TABLE CONTAINER */}
               <div className="directory-table-card flex-1 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-0">
                 <div className="directory-table-scroll flex-1 overflow-auto w-full relative" tabIndex={0} role="region" aria-label="Product catalog table">
-                  <table className="catalog-table w-full text-left text-xs border-collapse table-fixed min-w-[1200px]">
+                  <table className="catalog-table w-full text-left table-fixed">
                     <thead className="bg-slate-50 sticky top-0 z-20 shadow-sm border-b border-slate-200">
                       <tr>
-                        <th className="py-3 px-4 w-12 text-center border-b border-slate-200 align-middle">
-                          <input type="checkbox" checked={selectedProductIds.length === filteredProducts.length && filteredProducts.length > 0} onChange={() => toggleSelectAll(filteredProducts)} className="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer" />
+                        <th scope="col" className="text-center">
+                          <input type="checkbox" aria-label="Select all matching products" checked={selectedProductIds.length === filteredProducts.length && filteredProducts.length > 0} onChange={() => toggleSelectAll(filteredProducts)} className="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer" />
                         </th>
-                        <th className="py-2 px-4 w-[30%] border-b border-slate-200 align-middle">
-                          <div className="relative">
-                            <svg className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                            <input 
-                              type="text" 
+                        <th scope="col">
+                          <div className="catalog-search relative">
+                            <svg className="absolute text-slate-400" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                            <input
+                              type="text"
                               aria-label="Search products by SKU or name"
-                              placeholder="SEARCH SKU OR NAME..." 
-                              value={searchQuery} 
-                              onChange={(e) => setSearchQuery(e.target.value)} 
-                              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold uppercase outline-none focus:ring-2 focus:ring-blue-500 transition-shadow shadow-sm" 
+                              placeholder="Search SKU or name"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              className="w-full bg-white border outline-none"
                             />
                           </div>
                         </th>
-                        <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] w-[12%] border-b border-slate-200 align-middle">Category</th>
-                        <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] w-[15%] border-b border-slate-200 align-middle">
+                        <th scope="col">Category</th>
+                        <th scope="col" className="text-right">
                           {selectedPricingTierFilter ? `Tier: ${selectedPricingTierFilter}` : 'General price'}
                         </th>
-                        <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] text-center w-[10%] border-b border-slate-200 align-middle">Master Stock</th>
-                        <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] text-center w-[10%] border-b border-slate-200 align-middle">
+                        <th scope="col" className="text-right">Cost</th>
+                        <th scope="col" className="text-right">Master Stock</th>
+                        <th scope="col" className="text-right">
                           {selectedHubFilter === 'ALL' ? 'Hub Stock (All)' : `Hub Stock`}
                         </th>
-                        <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] text-center w-[20%] border-b border-slate-200 align-middle">Settings</th>
+                        <th scope="col" className="text-center">Settings</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className="bg-white">
                       {filteredProducts.length === 0 ? (
-                        <tr><td colSpan={7} className="py-12 text-center text-slate-400 font-medium">No items found matching your filters.</td></tr>
+                        <tr><td colSpan={8} className="catalog-empty text-center text-slate-500">No items found matching your filters.</td></tr>
                       ) : (
                         paginatedProducts.map(p => {
                           const displayPrice = catalogPrice(p);
+                          const costHistoryLabel = p.landedCostReference == null
+                            ? 'View landed cost history'
+                            : 'Landed reference: ₱' + Number(p.landedCostReference).toFixed(2);
                             
                           return (
                             <tr key={p.id} className={`hover:bg-slate-50 transition-colors group ${selectedProductIds.includes(p.id) ? 'bg-blue-50/20' : ''}`}>
-                              <td className="py-2.5 px-4 text-center align-middle">
-                                <input type="checkbox" checked={selectedProductIds.includes(p.id)} onChange={() => toggleSelection(p.id)} className="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer" />
+                              <td className="text-center">
+                                <input type="checkbox" aria-label={'Select ' + p.sku} checked={selectedProductIds.includes(p.id)} onChange={() => toggleSelection(p.id)} className="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer" />
                               </td>
-                          <td className="py-2.5 px-4 align-middle">
-                                <div className="flex items-center gap-3">
+                              <td>
+                                <div className="catalog-product-info">
                                   {p.imageUrl && typeof p.imageUrl === 'string' && p.imageUrl.length > 0 ? (
-                                    <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm shrink-0" onClick={() => setPreviewImage(p.imageUrl || '')} />
+                                    <img src={p.imageUrl} alt={p.name} className="catalog-thumbnail object-cover cursor-pointer" onClick={() => setPreviewImage(p.imageUrl || '')} />
                                   ) : (
-                                    <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-[8px] font-bold uppercase text-center text-slate-300 cursor-pointer shrink-0" onClick={() => { if(globalImageVault[p.sku]) setPreviewImage(globalImageVault[p.sku]); }}>No Img</div>
+                                    <div className="catalog-thumbnail bg-slate-50 cursor-pointer" title="No image" onClick={() => { if(globalImageVault[p.sku]) setPreviewImage(globalImageVault[p.sku]); }}></div>
                                   )}
-                             <div className="min-w-0 flex flex-col items-start w-full">
-                                    <div className="font-bold text-xs text-slate-900 uppercase leading-tight whitespace-normal break-words max-w-[300px] xl:max-w-full">{p.name}</div>
-                                    <div className="mt-1 font-mono text-xs font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100 truncate shadow-sm inline-block">{p.sku}</div>
-                                    {p.cmdn && (
-                                      <div className="mt-1 font-mono text-[10px] font-black text-fuchsia-700 bg-fuchsia-50 px-2 py-0.5 rounded border border-fuchsia-200 truncate shadow-sm inline-block tracking-widest">
-                                        CMDN: {p.cmdn}
-                                      </div>
-                                    )}
+                                  <div className="min-w-0">
+                                    <div className="catalog-product-name truncate" title={p.name}>{p.name}</div>
+                                    <div className="catalog-product-codes">
+                                      <span className="truncate" title={p.sku}>{p.sku}</span>
+                                      {p.cmdn && (
+                                        <span className="truncate" title={'CMDN: ' + p.cmdn}>CMDN: {p.cmdn}</span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-4 align-middle text-[10px] font-bold text-slate-600 uppercase truncate">
-                                <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200" title={categoryFor(p)?.path ?? p.category}>{categoryFor(p)?.path ?? p.category}</span>
+                              <td className="truncate">
+                                <span title={categoryFor(p)?.path ?? p.category}>{categoryFor(p)?.path ?? p.category}</span>
                               </td>
-                           <td className="py-2.5 px-4 align-middle">
-                                <div className="font-mono text-sm font-black text-amber-600 mb-1.5">
-                                  ₱{displayPrice.toFixed(2)}
-                                </div>
-                                <div className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 shadow-sm">
-                                  <span className="text-[9px] uppercase tracking-widest text-emerald-600/70">COST</span>
+                              <td className="catalog-amount text-right font-semibold text-slate-900">
+                                ₱{displayPrice.toFixed(2)}
+                              </td>
+                              <td className="catalog-amount text-right">
+                                <div className="text-slate-700">
                                   {p.purchasePrice == null ? '—' : `₱${Number(p.purchasePrice).toFixed(2)}`}
                                 </div>
-                                {canFinance && <button type="button" className="mt-2 block text-left text-[10px] font-semibold text-cyan-700 hover:underline" onClick={() => setCostHistoryProduct(p)}>{p.landedCostReference == null ? 'View landed cost history' : `Landed reference: ₱${Number(p.landedCostReference).toFixed(2)}`}</button>}
+                                {canFinance && <button type="button" className="catalog-cost-history truncate hover:underline" title={costHistoryLabel} onClick={() => setCostHistoryProduct(p)}>{costHistoryLabel}</button>}
                               </td>
-                              <td className="py-2.5 px-4 align-middle text-center">
-                                <div className={`font-mono text-sm font-black ${p.currentStock <= p.reorderLevel ? 'text-rose-600' : 'text-slate-700'}`}>{p.currentStock} <span className="text-[9px] text-slate-400 font-sans">{p.unit}</span></div>
+                              <td className="catalog-amount text-right">
+                                <div className={`font-semibold ${p.currentStock <= p.reorderLevel ? 'text-rose-600' : 'text-slate-700'}`}>{p.currentStock} <span className="text-[10px] text-slate-500">{p.unit}</span></div>
                               </td>
-                              <td className="py-2.5 px-4 align-middle text-center">
+                              <td className="catalog-amount text-right">
                                 {(() => {
                                   const filteredHubList = hubStock.filter(h => {
                                     const isMatch = (String(h.productId) === String(p.id) || String(h.sku) === String(p.sku));
@@ -1533,11 +1536,11 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                                     return String(h.warehouseId) === String(selectedHubFilter);
                                   });
                                   const displayQty = filteredHubList.reduce((acc, val) => acc + val.quantity, 0);
-                                  return <div className="font-mono text-sm font-black text-slate-700">{displayQty} <span className="text-[9px] text-slate-400 font-sans">{p.unit}</span></div>;
+                                  return <div className="font-semibold text-slate-700">{displayQty} <span className="text-[10px] text-slate-500">{p.unit}</span></div>;
                                 })()}
                               </td>
-                              <td className="py-2.5 px-4 align-middle text-center">
-                                <div className="flex items-center justify-center gap-1">
+                              <td className="text-center">
+                                <div className="catalog-row-actions">
                                   <button onClick={() => openTx([p], 'RECEIVE')} className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors" title="Receive into Master Stock">
                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M7 11l5-5m0 0l5 5m-5-5v12" /></svg>
                                   </button>
@@ -1550,7 +1553,6 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                                   <button onClick={() => openTx([p], 'ADJUST')} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors" title="Adjust Physical Master Stock">
                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                   </button>
-                                  <div className="w-px h-4 bg-slate-200 mx-1"></div>
                                   <button onClick={() => { setProductForm({ ...p, previousImageUrl: deletedImageVault[p.sku] || globalImageVault[p.sku] || '', categoryPrices: { ...(p.categoryPrices || {}) }, customFields: Object.entries(p.customFields ?? {}).map(([name, value]) => ({ name, value })) }); setProductModal({ isOpen: true, editingId: p.id }); }} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors" title="Edit Product Specs">
                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                   </button>
@@ -1571,7 +1573,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
               </div>
               
           {/* COMPACT FOOTER WITH PAGINATION */}
-              <div className="directory-pagination p-3 bg-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest shrink-0 rounded-b-2xl -mt-4 border-t border-slate-200">
+              <div className="directory-pagination bg-slate-50 flex items-center justify-between text-slate-500 shrink-0 rounded-md border border-slate-200">
                 <div className="px-2">
                   Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredProducts.length)} of {filteredProducts.length}
                 </div>

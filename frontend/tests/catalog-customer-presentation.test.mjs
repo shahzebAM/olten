@@ -8,8 +8,8 @@ import ts from 'typescript';
 // financial expressions, pagination, badges and data-bound JSX. Only CSS and
 // the accessibility attributes added to the existing controls are excluded.
 const baseline = {
-  // Includes the General price and customer-tier catalog views and export.
-  MasterInventory: '7eb2b889643adab263e7fcd7eaf6e51baed2ca26710bef2023c01aaf6ddde78e',
+  // Includes the compact product grid with separate sales price and cost cells.
+  MasterInventory: 'c90ab0de527d4c50085b37ecf5be4b526dfabcab4770f9ab8cb8a3f195d8a28a',
   CustomerModule: 'a72d82d658f827cf080b81683a0c30f5a45f21ecb708da1d5ffd862b596665c7',
 };
 
