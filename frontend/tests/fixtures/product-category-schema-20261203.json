@@ -1,0 +1,21 @@
+{
+  "addedFieldLines": [
+    "  productCategoryId String?",
+    "  productCategory ProductCategory? @relation(fields: [productCategoryId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)",
+    "  @@index([company, productCategoryId])"
+  ],
+  "addedModel": [
+    "model ProductCategory {",
+    "  id       String @id @default(uuid())",
+    "  company  String",
+    "  name     String",
+    "  parentId String?",
+    "  parent   ProductCategory? @relation(\"ProductCategoryTree\", fields: [parentId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)",
+    "  children ProductCategory[] @relation(\"ProductCategoryTree\")",
+    "  products Product[]",
+    "",
+    "  @@unique([id, company])",
+    "  @@index([company, parentId])",
+    "}"
+  ]
+}

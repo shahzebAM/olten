@@ -591,7 +591,7 @@ useEffect(() => {
         <div className="w-full sm:w-auto">
           <p className="erp-eyebrow">YOUR BUSINESS, CONNECTED</p>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Workspace overview</h1>
-          <p className="text-slate-500 text-sm mt-1">Logged in as <span className="font-bold text-slate-700">{loginUsername}</span> ({currentUser?.role || 'Admin'})</p>
+          <p className="text-slate-500 text-sm mt-1">Logged in as <span className="font-bold text-slate-700">{loginUsername}</span> {currentUser && (currentUser.role === 'Super Admin' ? '(Super Admin)' : '(Staff Member)')}</p>
         </div>
         <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-3 shrink-0">
           <button onClick={onChangeCompany} className="flex-1 sm:flex-none w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl shadow-sm font-bold transition-colors text-sm text-center">Switch Org</button>

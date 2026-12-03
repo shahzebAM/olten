@@ -4,6 +4,9 @@ import type { ProductPostingFields } from './phase3/ProfilePanels';
 import { money } from './phase3/api';
 import * as XLSX from 'xlsx';
 import { getApiAuthHeaders, expireApiSession } from '../lib/apiSession';
+import { productCategoryHierarchy } from '../lib/productCategoryHierarchy';
+import type { ProductCategory, ProductCategoryDraft, ProductCategoryRow } from '../lib/productCategoryHierarchy';
+import ProductCategoryManager from './ProductCategoryManager';
 import './catalog-customer-workspace.css';
 
 // --- INTERFACES ---
@@ -13,6 +16,7 @@ interface Product {
   name: string; 
   sku: string; 
   category: string; 
+  productCategoryId?: string | null;
   purchasePrice: number | string | null;
   landedCostReference?: number | string | null;
   sellingPrice: number | string; 
@@ -92,24 +96,34 @@ function productCategoryName(value: string, categories: string[]) {
   return ['General', ...categories].find((category) => category.trim().toLowerCase() === match) ?? name;
 }
 
-function ProductCategoryField({ categories, value, onChange }: {
-  categories: string[];
+const legacyCategoryKey = (name: string) => `legacy:${name}`;
+
+function ProductCategoryField({ categories, legacyNames, value, categoryId, onChange }: {
+  categories: ProductCategoryRow[];
+  legacyNames: string[];
   value: string;
-  onChange: (value: string) => void;
+  categoryId?: string | null;
+  onChange: (name: string, id: string | null) => void;
 }) {
   const [newCategory, setNewCategory] = useState<string | null>(null);
-  const options = ['General', ...categories.filter((category) => category !== 'General' && category.trim())];
+  const roots = categories.filter((category) => category.parentId === null);
+  const names = Array.from(new Set(['General', ...roots.map((category) => category.name), ...legacyNames]));
+  const legacyOptions = names.filter((name) => !roots.some((category) => category.name === name));
+  const selected = categories.find((category) => category.id === categoryId)
+    ?? roots.find((category) => category.name === value);
 
   return (
     <div className="item-editor-category">
       <ItemField label="Category">
-        <select aria-label="Category" value={newCategory !== null ? '' : value || 'General'} onChange={(event) => {
-          const category = event.target.value;
-          setNewCategory(category === '' ? '' : null);
-          onChange(category);
+        <select aria-label="Category" value={newCategory !== null ? '' : selected?.id ?? legacyCategoryKey(value || 'General')} onChange={(event) => {
+          const key = event.target.value;
+          setNewCategory(key === '' ? '' : null);
+          const category = categories.find((row) => row.id === key);
+          onChange(category?.name ?? key.slice('legacy:'.length), category?.id ?? null);
         }}>
           <option value="">Add new category…</option>
-          {options.map((category) => <option key={category} value={category}>{category}</option>)}
+          {categories.map((category) => <option key={category.id} value={category.id}>{category.path}</option>)}
+          {legacyOptions.map((name) => <option key={name} value={legacyCategoryKey(name)}>{name}</option>)}
         </select>
       </ItemField>
       {newCategory !== null && (
@@ -117,12 +131,13 @@ function ProductCategoryField({ categories, value, onChange }: {
           <input list="category-options" required pattern={'.*\\S.*'} value={newCategory} onChange={(event) => {
             const name = event.target.value;
             setNewCategory(name);
-            onChange(productCategoryName(name, categories));
+            const category = productCategoryName(name, names);
+            onChange(category, roots.find((row) => row.name === category)?.id ?? null);
           }} />
         </ItemField>
       )}
       <datalist id="category-options">
-        {options.map((category) => <option key={category} value={category} />)}
+        {names.map((category) => <option key={category} value={category} />)}
       </datalist>
     </div>
   );
@@ -146,12 +161,15 @@ let globalImageVault: Record<string, string> = {};
 let currentValidImages: Record<string, string> = {};
 let deletedImageVault: Record<string, string> = {}; 
 
-export default function MasterInventory({ selectedCompany, loginUsername, API_BASE_URL, onLogout, onBack, canFinance = false, canViewPostingAccounts = false, canEditPostingAccounts = false }: any) {
+export default function MasterInventory({ selectedCompany, loginUsername, API_BASE_URL, onLogout, onBack, canManageInventory = false, canFinance = false, canViewPostingAccounts = false, canEditPostingAccounts = false }: any) {
   const [costHistoryProduct, setCostHistoryProduct] = useState<Product | null>(null);
-  const isAuthorizedAdmin = loginUsername?.toLowerCase() === 'admin' || loginUsername?.toLowerCase() === 'ali' || loginUsername?.toLowerCase() === 'super admin';
+  const isAuthorizedAdmin = canManageInventory === true;
 
   const [activeView, setActiveView] = useState<'products' | 'movements' | 'warehouses' | 'receiving'>('products');
   const [products, setProducts] = useState<Product[]>([]);
+  const [categoryData, setCategoryData] = useState<{ company: string; rows: ProductCategory[] } | null>(null);
+  const [manageCategories, setManageCategories] = useState(false);
+  const categoryRevision = useRef(0);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [hubStock, setHubStock] = useState<WarehouseStock[]>([]);
@@ -181,7 +199,12 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [selectedPricingTierFilter, setSelectedPricingTierFilter] = useState<string>('');
 
-  const uniqueCategories = Array.from(new Set(products.map(p => p.category))).sort();
+  const workspaceCategories = categoryData && categoryData.company === selectedCompany ? categoryData.rows : undefined;
+  const categories = productCategoryHierarchy(workspaceCategories ?? []);
+  const categoriesById = new Map(categories.map((category) => [category.id, category]));
+  const rootCategoriesByName = new Map(categories.filter((category) => category.parentId === null).map((category) => [category.name, category]));
+  const categoryFor = (product: Product) => categoriesById.get(product.productCategoryId ?? '') ?? rootCategoriesByName.get(product.category);
+  const legacyCategories = Array.from(new Set(products.filter((product) => !categoryFor(product)).map((product) => product.category).filter((name) => name.trim()))).sort();
 
   // Reset pagination back to page 1 whenever you search or switch tabs
   useEffect(() => {
@@ -261,8 +284,9 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   };
 
   const fetchAllData = useCallback(async () => {
+    const revision = categoryRevision.current;
     try {
-      const [prodRes, movRes, whRes, stkRes, poRes, catRes, grnRes] = await Promise.all([
+      const [prodRes, movRes, whRes, stkRes, poRes, catRes, grnRes, taxonomyRes] = await Promise.all([
         fetch(`${API_BASE_URL}/products?company=${encodeURIComponent(selectedCompany)}`, { headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany } }),
         fetch(`${API_BASE_URL}/inventory-movements?company=${encodeURIComponent(selectedCompany)}`, { headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany } }),
         fetch(`${API_BASE_URL}/warehouses?company=${encodeURIComponent(selectedCompany)}`, { headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany } }),
@@ -271,7 +295,10 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
         fetch(`${API_BASE_URL}/sales/customer-categories?company=${encodeURIComponent(selectedCompany)}`, { headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany } }),
         fetch(`${API_BASE_URL}/importation/receiving-queue`, {
           headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany },
-        }).catch(() => null)
+        }).catch(() => null),
+        fetch(`${API_BASE_URL}/products/categories?company=${encodeURIComponent(selectedCompany)}`, {
+          headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany },
+        }).catch(() => null),
       ]);
       
       let productsList: Product[] = [];
@@ -284,6 +311,10 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       if (stkRes.ok) setHubStock(await stkRes.json());
       setWarehouseStockAvailableFor(whRes.ok && stkRes.ok ? selectedCompany : null);
       if (poRes.ok) setPurchaseOrders(await poRes.json());
+      if (taxonomyRes?.ok) {
+        const rows: ProductCategory[] = await taxonomyRes.json();
+        if (revision === categoryRevision.current) setCategoryData({ company: selectedCompany, rows });
+      }
       if (grnRes?.ok) {
         setImportReceipts(await grnRes.json());
         setImportReceivingError('');
@@ -341,6 +372,27 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   useEffect(() => { fetchAllData(); }, [fetchAllData]);
 
+  const saveCategory = async (draft: Partial<ProductCategoryDraft>, id?: string) => {
+    const headers: Record<string, string> = { ...getApiAuthHeaders(), 'x-company': selectedCompany, 'Content-Type': 'application/json' };
+    const response = await fetch(`${API_BASE_URL}/products/categories${id ? '/' + encodeURIComponent(id) : ''}`, {
+      method: id ? 'PATCH' : 'POST',
+      headers,
+      body: JSON.stringify(draft),
+    });
+    if (response.status === 401 && headers.Authorization === getApiAuthHeaders().Authorization) expireApiSession();
+    if (!response.ok) {
+      const failure = await response.json().catch(() => null);
+      throw new Error(typeof failure?.message === 'string' ? failure.message : 'Could not save the category.');
+    }
+    const saved: ProductCategory = await response.json();
+    categoryRevision.current++;
+    setCategoryData((previous) => ({
+      company: selectedCompany,
+      rows: [...(previous && previous.company === selectedCompany ? previous.rows.filter((row) => row.id !== saved.id) : []), saved],
+    }));
+    if (id) setProducts((previous) => previous.map((product) => product.productCategoryId === id ? { ...product, category: saved.name } : product));
+  };
+
   const pendingReceivables = [
     ...purchaseOrders.filter(po => !po.importManaged && (po.status === 'Received' || po.status === 'Partially Received')),
     ...importReceipts,
@@ -353,7 +405,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   };
 
   const handleDeleteProducts = async (ids: number[]) => {
-    if (!isAuthorizedAdmin) return showToast("Only Administrators can delete products.", "error");
+    if (!isAuthorizedAdmin) return showToast("Super Admin access is required to delete products here.", "error");
     if (!window.confirm(`Are you sure you want to permanently delete ${ids.length} product(s)? This will also erase their entire movement history and stock records.`)) return;
     
     setIsProcessing(true);
@@ -451,6 +503,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       sku: productForm.sku,
       cmdn: productForm.cmdn || null, // <--- ADD THIS LINE
       category: productForm.category || 'General',
+      ...(productForm.productCategoryId !== undefined && { productCategoryId: productForm.productCategoryId }),
       purchasePrice: productForm.purchasePrice === '' || productForm.purchasePrice == null ? null : Number(productForm.purchasePrice),
       sellingPrice: parseFloat(String(productForm.sellingPrice)) || 0,
       minQuantity: productForm.minQuantity === '' ? 10 : Number(productForm.minQuantity ?? 10),
@@ -902,7 +955,10 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   const filteredProducts = products.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.sku.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategoryFilter === 'ALL' || p.category === selectedCategoryFilter;
+    const category = categoryFor(p);
+    const matchesCategory = selectedCategoryFilter === 'ALL' ||
+      (category ? category.id === selectedCategoryFilter || category.ancestorIds.includes(selectedCategoryFilter)
+        : legacyCategoryKey(p.category) === selectedCategoryFilter);
     return matchesSearch && matchesCategory;
   });
 
@@ -979,7 +1035,15 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                 <ItemField label="CMDN number">
                   <input value={productForm.cmdn ?? ''} onChange={(e) => update('cmdn', e.target.value.toUpperCase())} />
                 </ItemField>
-                <ProductCategoryField categories={uniqueCategories} value={productForm.category ?? ''} onChange={(category) => update('category', category)} />
+                <ProductCategoryField
+                  categories={categories}
+                  legacyNames={legacyCategories}
+                  value={productForm.category ?? ''}
+                  categoryId={productForm.productCategoryId}
+                  onChange={(category, productCategoryId) => setProductForm((previous: typeof productForm) => ({
+                    ...previous, category, productCategoryId: workspaceCategories ? productCategoryId : undefined,
+                  }))}
+                />
                 <ItemField label="Unit of measure">
                   <input value={productForm.unit ?? ''} onChange={(e) => update('unit', e.target.value)} />
                 </ItemField>
@@ -1241,8 +1305,11 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                     className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer text-slate-700 w-full xl:w-48 appearance-none"
                   >
                     <option value="ALL">All Prod Categories</option>
-                    {uniqueCategories.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>{category.path}</option>
+                    ))}
+                    {legacyCategories.map((name) => (
+                      <option key={name} value={legacyCategoryKey(name)}>{name}</option>
                     ))}
                   </select>
 
@@ -1271,6 +1338,15 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                 </div>
                 
                 <div className="catalog-actions flex flex-wrap gap-2 shrink-0">
+                  {isAuthorizedAdmin && (
+                    <button type="button" className="item-editor-secondary" onClick={() => {
+                      if (workspaceCategories) setManageCategories(true);
+                      else {
+                        showToast('Categories are still loading. Try again shortly.', 'error');
+                        void fetchAllData();
+                      }
+                    }}>Manage categories</button>
+                  )}
                   {isAuthorizedAdmin && customerCategories.length > 0 && (
                     <button onClick={() => setBulkPricingModal({ isOpen: true, tier: customerCategories[0]?.name || '', percentage: '' })} className="w-full sm:w-auto px-5 py-2.5 bg-amber-50 border border-amber-200 text-amber-700 font-bold uppercase text-[10px] rounded-xl shadow-sm hover:bg-amber-100 transition-colors">Bulk Pricing</button>
                   )}
@@ -1374,7 +1450,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                                 </div>
                               </td>
                               <td className="py-2.5 px-4 align-middle text-[10px] font-bold text-slate-600 uppercase truncate">
-                                <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">{p.category}</span>
+                                <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200" title={categoryFor(p)?.path ?? p.category}>{categoryFor(p)?.path ?? p.category}</span>
                               </td>
                            <td className="py-2.5 px-4 align-middle">
                                 <div className="font-mono text-sm font-black text-amber-600 mb-1.5">
@@ -1764,7 +1840,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       )}
 
       {/* BULK PRICING MODAL */}
-      {bulkPricingModal.isOpen && (
+      {isAuthorizedAdmin && bulkPricingModal.isOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm flex flex-col animate-in zoom-in-95 duration-200 overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-amber-50">
@@ -1795,6 +1871,14 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       )}
 
       {/* MODAL: ADD/EDIT PRODUCT */}
+      {manageCategories && isAuthorizedAdmin && workspaceCategories && (
+        <ProductCategoryManager
+          categories={workspaceCategories}
+          onCreate={saveCategory}
+          onUpdate={(id, changes) => saveCategory(changes, id)}
+          onClose={() => setManageCategories(false)}
+        />
+      )}
       {productModal.isOpen && (
         <div className="item-editor-overlay">
           <div className="item-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="item-editor-title">

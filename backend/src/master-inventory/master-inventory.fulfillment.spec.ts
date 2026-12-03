@@ -14,6 +14,8 @@ describe('legacy inventory mutations with tracked stock', () => {
     company: 'Surgicom',
     sku: 'MED-1',
     currentStock: 10,
+    category: 'General',
+    productCategoryId: 'general',
   };
   const database = {
     product: {
@@ -22,6 +24,11 @@ describe('legacy inventory mutations with tracked stock', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+    },
+    productCategory: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
     },
     supplier: { findFirst: jest.fn(), findMany: jest.fn() },
     warehouse: { findFirst: jest.fn(), delete: jest.fn() },
@@ -35,6 +42,7 @@ describe('legacy inventory mutations with tracked stock', () => {
     },
     inventoryMovement: { create: jest.fn(), updateMany: jest.fn() },
     $queryRaw: jest.fn(),
+    $executeRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   let controller: MasterInventoryController;
@@ -42,6 +50,9 @@ describe('legacy inventory mutations with tracked stock', () => {
     jest.resetAllMocks();
     database.product.findUnique.mockResolvedValue(product);
     database.product.findFirst.mockResolvedValue(product);
+    database.productCategory.findMany.mockResolvedValue([
+      { id: 'general', name: 'General', parentId: null },
+    ]);
     database.product.create.mockImplementation(({ data }: { data: object }) =>
       Promise.resolve({ id: 5, ...data }),
     );
@@ -155,6 +166,51 @@ describe('legacy inventory mutations with tracked stock', () => {
         purchasePrice,
       }),
     ).resolves.toMatchObject({ purchasePrice: expected });
+  });
+
+  it('assigns the named node to a new product instead of creating a flat root', async () => {
+    database.productCategory.findUnique.mockResolvedValueOnce({
+      id: 'locking-screws',
+      name: 'Locking screws',
+      parentId: 'screws',
+    });
+    await expect(
+      controller.createProduct({
+        company: 'Surgicom',
+        name: 'Locking screw',
+        sku: 'SCREW-1',
+        category: 'Untrusted text',
+        productCategoryId: 'locking-screws',
+      }),
+    ).resolves.toMatchObject({
+      category: 'Locking screws',
+      productCategoryId: 'locking-screws',
+    });
+    expect(database.productCategory.findUnique).toHaveBeenCalledWith({
+      where: { id_company: { id: 'locking-screws', company: 'Surgicom' } },
+      select: { id: true, name: true, parentId: true },
+    });
+    expect(database.productCategory.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps category membership on a legacy quantity or price patch', async () => {
+    const assignedProduct = {
+      ...product,
+      category: 'Locking screws',
+      productCategoryId: 'locking-screws',
+    };
+    database.product.findUnique.mockResolvedValueOnce(assignedProduct);
+    await controller.updateProduct('1', {
+      sellingPrice: 12,
+      productCategory: {
+        connect: { id: 'unvalidated-cross-company-relation' },
+      },
+    });
+    expect(database.product.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { sellingPrice: 12 },
+    });
+    expect(database.productCategory.findUnique).not.toHaveBeenCalled();
   });
 
   it('clears a saved cost explicitly and leaves it alone on an unrelated patch', async () => {

@@ -459,6 +459,7 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
       selectedCompany={selectedCompany!}
       loginUsername={loginUsername}
       API_BASE_URL={API_BASE_URL}
+      canManageInventory={isCurrentUserSuperAdmin}
       canFinance={globalModules.finance !== false && hasPhase3Access(currentUser, selectedCompany, 'landed')}
       canViewPostingAccounts={globalModules.books !== false && hasPhase3Access(currentUser, selectedCompany, 'books')}
       canEditPostingAccounts={globalModules.books !== false && hasPhase3Access(currentUser, selectedCompany, 'books', true)}

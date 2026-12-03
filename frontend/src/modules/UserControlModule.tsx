@@ -272,7 +272,7 @@ export default function UserControlModule({
                         </td>
                         <td className="py-4 px-6">
                           <span className={`px-2.5 py-1 text-[10px] font-black uppercase rounded-md border ${isSuper ? 'border-purple-200 bg-purple-50 text-purple-700' : 'border-slate-200 bg-slate-100 text-slate-700'}`}>
-                            {isSuper ? 'Super Admin' : 'Standard Admin'}
+                            {isSuper ? 'Super Admin' : 'Staff Member'}
                           </span>
                         </td>
                         <td className="py-4 px-6">
@@ -324,7 +324,7 @@ export default function UserControlModule({
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 sticky top-0 z-20">
               <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">
-                {editingUserId ? `Configure Account: ${formData.username}` : 'Register Administrator'}
+                {editingUserId ? `Configure Account: ${formData.username}` : 'Register Account'}
               </h2>
               <button type="button" onClick={() => setModalOpen(false)} className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -357,13 +357,14 @@ export default function UserControlModule({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Account Role</label>
+                  <label htmlFor="account-role" className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Account Role</label>
                   <select 
+                    id="account-role"
                     value={formData.role} 
                     onChange={e => setFormData({ ...formData, role: e.target.value })}
                     className="px-4 py-3 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-blue-500 shadow-sm bg-white cursor-pointer"
                   >
-                    <option value="Admin">Standard Admin</option>
+                    <option value="Admin">Staff Member</option>
                     <option value="Super Admin">Super Admin</option>
                   </select>
                 </div>

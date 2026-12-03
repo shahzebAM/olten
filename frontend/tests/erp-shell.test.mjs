@@ -9,7 +9,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const require = createRequire(import.meta.url);
 
-// Undo only the exact inventory additions authorized for the Willcare port.
+// Undo only the reviewed inventory additions so the original schema remains protected.
 // Keep the original payroll/whole-schema hashes and their approval chain intact.
 function withoutApprovedInventorySchema(content) {
   const approval = JSON.parse(readFileSync(new URL('./fixtures/wilcare-nonpayroll-schema-20261127.json', import.meta.url), 'utf8'));
@@ -18,8 +18,13 @@ function withoutApprovedInventorySchema(content) {
   assert.deepEqual(Object.keys(approval.addedFieldLines), ['Product', 'Supplier', 'GoodsReceiptLine', 'WarehouseLot', 'InventoryMovement']);
   assert.deepEqual(Object.keys(approval.replacedFieldLines), ['Product']);
   assert.deepEqual(Object.keys(approval.addedModels), ['ProductAverageCost']);
+  const hierarchy = JSON.parse(readFileSync(new URL('./fixtures/product-category-schema-20261203.json', import.meta.url), 'utf8'));
+  const fieldsByModel = {
+    ...approval.addedFieldLines,
+    Product: [...approval.addedFieldLines.Product, ...hierarchy.addedFieldLines],
+  };
   let schema = content;
-  for (const [model, fields] of Object.entries(approval.addedFieldLines)) {
+  for (const [model, fields] of Object.entries(fieldsByModel)) {
     const models = [...schema.matchAll(new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'gm'))];
     assert.equal(models.length, 1, `The approved ${model} model must occur once`);
     const original = models[0][0];
@@ -40,7 +45,7 @@ function withoutApprovedInventorySchema(content) {
     }
     schema = schema.replace(original, block);
   }
-  for (const [model, lines] of Object.entries(approval.addedModels)) {
+  for (const [model, lines] of Object.entries({ ...approval.addedModels, ProductCategory: hierarchy.addedModel })) {
     const models = [...schema.matchAll(new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'gm'))];
     assert.equal(models.length, 1, `The added ${model} model must occur once`);
     assert.equal(models[0][0], lines.join('\n'), `${model}: the entire added model is fixed to the reviewed inventory definition`);

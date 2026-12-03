@@ -1,0 +1,57 @@
+.product-category-manager {
+  width: min(48rem, calc(100% - 1rem));
+  max-height: 92dvh;
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  color: #20252b;
+  box-shadow: 0 22px 64px rgb(15 23 42 / .25);
+}
+.product-category-manager::backdrop { background: rgb(15 23 42 / .58); }
+.product-category-manager-panel { min-width: 0; }
+.product-category-manager-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #f4f5f7;
+}
+.product-category-manager-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.product-category-manager-tree {
+  max-height: 48dvh;
+  overflow: auto;
+  padding: 3px;
+}
+.product-category-manager-tree button {
+  width: 100%;
+  min-height: 35px;
+  border-radius: 6px;
+  padding: 5px 8px;
+  text-align: start;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.product-category-manager-tree button:hover { background: #f2f5f7; }
+.product-category-manager-tree button[aria-current='true'] {
+  background: #edf5e9;
+  color: #205216;
+  font-weight: 600;
+}
+.product-category-manager :is(button, input, select):focus-visible {
+  outline: 2px solid #218409;
+  outline-offset: 2px;
+}
+.product-category-manager button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 620px) {
+  .product-category-manager-body { padding: 10px; }
+  .product-category-manager-grid { grid-template-columns: minmax(0, 1fr); }
+  .product-category-manager-tree { max-height: 28dvh; }
+}

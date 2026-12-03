@@ -185,6 +185,8 @@ model Product {
   sku           String
   qrCodeUrl     String?   @db.Text
   category      String
+  productCategoryId String?
+  productCategory ProductCategory? @relation(fields: [productCategoryId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)
   purchasePrice Float?
   landedCostReference Decimal? @db.Decimal(18, 6)
   sellingPrice  Float
@@ -227,6 +229,20 @@ model Product {
   @@index([sku])
   @@index([preferredSupplierId])
   @@index([parentProductId])
+  @@index([company, productCategoryId])
+}
+
+model ProductCategory {
+  id       String @id @default(uuid())
+  company  String
+  name     String
+  parentId String?
+  parent   ProductCategory? @relation("ProductCategoryTree", fields: [parentId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)
+  children ProductCategory[] @relation("ProductCategoryTree")
+  products Product[]
+
+  @@unique([id, company])
+  @@index([company, parentId])
 }
 
 model InventoryMovement {

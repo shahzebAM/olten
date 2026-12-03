@@ -29,12 +29,14 @@ const ACCESS = 'legacy-erp-access';
 const RECORD = 'legacy-erp-record';
 const READ_MODULES = 'legacy-erp-read-modules';
 const WRITE_MODULES = 'legacy-erp-write-modules';
+const SUPER_ADMIN_ONLY = 'legacy-erp-super-admin-only';
 export const LegacyErpAccess = (scope: Scope) => SetMetadata(ACCESS, scope);
 export const LegacyCompanyRecord = (model: Model) => SetMetadata(RECORD, model);
 export const LegacyReadModules = (...modules: string[]) =>
   SetMetadata(READ_MODULES, modules);
 export const LegacyWriteModules = (...modules: string[]) =>
   SetMetadata(WRITE_MODULES, modules);
+export const LegacySuperAdminOnly = () => SetMetadata(SUPER_ADMIN_ONLY, true);
 const inventoryModules = [
   'products',
   'inventory',
@@ -95,6 +97,11 @@ export class LegacyErpAuthGuard implements CanActivate, OnModuleDestroy {
         ? (modules.companies as Record<string, unknown>)
         : {};
     const metadata = [context.getHandler(), context.getClass()];
+    if (
+      this.reflector.getAllAndOverride<boolean>(SUPER_ADMIN_ONLY, metadata) &&
+      user.role !== 'Super Admin'
+    )
+      throw new ForbiddenException('Only Super Admins can manage categories.');
     const scope = this.reflector.getAllAndOverride<Scope>(ACCESS, metadata);
     if (!scope)
       throw new ForbiddenException('Module access is not configured.');

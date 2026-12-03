@@ -164,6 +164,22 @@ describe('Legacy ERP authenticated company and module boundaries', () => {
     },
   );
 
+  it.each(['createProductCategory', 'changeProductCategory'])(
+    'permits any Super Admin and denies assigned staff for %s',
+    async (method) => {
+      const context = contextFor(
+        request({ method: 'POST', query: {}, body: { name: 'Category' } }),
+        MasterInventoryController,
+        method,
+      );
+      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      sessions.authenticate.mockResolvedValueOnce(user({}, 'Super Admin'));
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    },
+  );
+
   it.each([
     undefined,
     '',
