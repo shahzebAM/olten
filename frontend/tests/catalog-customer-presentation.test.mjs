@@ -8,8 +8,8 @@ import ts from 'typescript';
 // financial expressions, pagination, badges and data-bound JSX. Only CSS and
 // the accessibility attributes added to the existing controls are excluded.
 const baseline = {
-  // Includes category ordering, deletion with product reassignment, and role-based inventory controls.
-  MasterInventory: '1844b1075a9470cf5033a741a833546951d84b56f15ce2a2e01fdc198fe647eb',
+  // Includes the General price and customer-tier catalog views and export.
+  MasterInventory: '7eb2b889643adab263e7fcd7eaf6e51baed2ca26710bef2023c01aaf6ddde78e',
   CustomerModule: 'a72d82d658f827cf080b81683a0c30f5a45f21ecb708da1d5ffd862b596665c7',
 };
 

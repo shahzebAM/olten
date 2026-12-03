@@ -201,6 +201,13 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [selectedPricingTierFilter, setSelectedPricingTierFilter] = useState<string>('');
 
+  function catalogPrice(product: Product) {
+    const price = selectedPricingTierFilter
+      ? product.categoryPrices?.[selectedPricingTierFilter]
+      : product.sellingPrice;
+    return Number(price ?? 0);
+  }
+
   const workspaceCategories = categoryData && categoryData.company === selectedCompany ? categoryData.rows : undefined;
   const categories = productCategoryHierarchy(workspaceCategories ?? []);
   const categoriesById = new Map(categories.map((category) => [category.id, category]));
@@ -330,10 +337,6 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
         const categories = await catRes.json();
         setCustomerCategories(categories);
 
-        if (categories.length > 0 && !selectedPricingTierFilter) {
-            setSelectedPricingTierFilter(categories[0].name);
-        }
-        
         try {
             const pricePromises = categories.map(async (cat: any) => {
                 const res = await fetch(`${API_BASE_URL}/sales/category-prices?company=${encodeURIComponent(selectedCompany)}&categoryName=${encodeURIComponent(cat.name)}`, { headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany } });
@@ -370,7 +373,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       setWarehouseStockAvailableFor(null);
       console.error("API Error", e); 
     }
-  }, [API_BASE_URL, selectedCompany, selectedPricingTierFilter]);
+  }, [API_BASE_URL, selectedCompany]);
 
   useEffect(() => { fetchAllData(); }, [fetchAllData]);
 
@@ -899,9 +902,10 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   const handleExportExcel = () => {
     try {
+      const priceColumn = selectedPricingTierFilter ? "Tier Price (₱)" : "General Price (₱)";
       const exportData = products.map(p => ({
         "SKU": p.sku, "Product Name": p.name, "Category": p.category,
-        "Cost Price (₱)": p.purchasePrice, "Tier Price (₱)": p.categoryPrices?.[selectedPricingTierFilter] || 0,
+        "Cost Price (₱)": p.purchasePrice, [priceColumn]: catalogPrice(p),
         "Master Stock": p.currentStock, "Unit": p.unit, "Reorder Level": p.reorderLevel,
         "Barcode": p.barcode || 'N/A', "Status": p.isActive ? "Active" : "Inactive"
       }));
@@ -1375,7 +1379,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                     onChange={(e) => setSelectedPricingTierFilter(e.target.value)} 
                     className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer text-slate-700 w-full xl:w-48 appearance-none"
                   >
-                    {customerCategories.length === 0 && <option value="">No Tiers Available</option>}
+                    <option value="">General price</option>
                     {customerCategories.map(cat => (
                       <option key={cat.id} value={cat.name}>Tier: {cat.name}</option>
                     ))}
@@ -1465,7 +1469,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                         </th>
                         <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] w-[12%] border-b border-slate-200 align-middle">Category</th>
                         <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] w-[15%] border-b border-slate-200 align-middle">
-                          {selectedPricingTierFilter ? `Tier: ${selectedPricingTierFilter}` : 'Tier Price'}
+                          {selectedPricingTierFilter ? `Tier: ${selectedPricingTierFilter}` : 'General price'}
                         </th>
                         <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] text-center w-[10%] border-b border-slate-200 align-middle">Master Stock</th>
                         <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[9px] text-center w-[10%] border-b border-slate-200 align-middle">
@@ -1479,7 +1483,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                         <tr><td colSpan={7} className="py-12 text-center text-slate-400 font-medium">No items found matching your filters.</td></tr>
                       ) : (
                         paginatedProducts.map(p => {
-                          const displayPrice = Number(p.categoryPrices?.[selectedPricingTierFilter] || 0);
+                          const displayPrice = catalogPrice(p);
                             
                           return (
                             <tr key={p.id} className={`hover:bg-slate-50 transition-colors group ${selectedProductIds.includes(p.id) ? 'bg-blue-50/20' : ''}`}>
