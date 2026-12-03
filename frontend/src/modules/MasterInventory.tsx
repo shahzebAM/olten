@@ -1502,7 +1502,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                                     <div className="catalog-thumbnail bg-slate-50 cursor-pointer" title="No image" onClick={() => { if(globalImageVault[p.sku]) setPreviewImage(globalImageVault[p.sku]); }}></div>
                                   )}
                                   <div className="min-w-0">
-                                    <div className="catalog-product-name truncate" title={p.name}>{p.name}</div>
+                                    <div className="catalog-product-name" title={p.name}>{p.name}</div>
                                     <div className="catalog-product-codes">
                                       <span className="truncate" title={p.sku}>{p.sku}</span>
                                       {p.cmdn && (
