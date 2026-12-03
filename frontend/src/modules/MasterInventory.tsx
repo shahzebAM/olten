@@ -7,6 +7,7 @@ import { getApiAuthHeaders, expireApiSession } from '../lib/apiSession';
 import { productCategoryHierarchy } from '../lib/productCategoryHierarchy';
 import type { ProductCategory, ProductCategoryDraft, ProductCategoryRow } from '../lib/productCategoryHierarchy';
 import ProductCategoryManager from './ProductCategoryManager';
+import ProductCategoryDelete from './ProductCategoryDelete';
 import './catalog-customer-workspace.css';
 
 // --- INTERFACES ---
@@ -169,6 +170,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   const [products, setProducts] = useState<Product[]>([]);
   const [categoryData, setCategoryData] = useState<{ company: string; rows: ProductCategory[] } | null>(null);
   const [manageCategories, setManageCategories] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState(false);
   const categoryRevision = useRef(0);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -363,7 +365,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
             console.error("Error fetching category prices", e);
         }
       }
-      setProducts(productsList);
+      if (revision === categoryRevision.current) setProducts(productsList);
     } catch (e) { 
       setWarehouseStockAvailableFor(null);
       console.error("API Error", e); 
@@ -372,25 +374,78 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   useEffect(() => { fetchAllData(); }, [fetchAllData]);
 
-  const saveCategory = async (draft: Partial<ProductCategoryDraft>, id?: string) => {
+  async function categoryRequest<T>(method: 'POST' | 'PATCH' | 'DELETE', body: unknown, id?: string): Promise<T> {
     const headers: Record<string, string> = { ...getApiAuthHeaders(), 'x-company': selectedCompany, 'Content-Type': 'application/json' };
     const response = await fetch(`${API_BASE_URL}/products/categories${id ? '/' + encodeURIComponent(id) : ''}`, {
-      method: id ? 'PATCH' : 'POST',
+      method,
       headers,
-      body: JSON.stringify(draft),
+      body: JSON.stringify(body),
     });
     if (response.status === 401 && headers.Authorization === getApiAuthHeaders().Authorization) expireApiSession();
     if (!response.ok) {
       const failure = await response.json().catch(() => null);
-      throw new Error(typeof failure?.message === 'string' ? failure.message : 'Could not save the category.');
+      throw new Error(typeof failure?.message === 'string' ? failure.message : 'Could not apply the category change.');
     }
-    const saved: ProductCategory = await response.json();
+    return response.json();
+  }
+
+  const saveCategory = async (draft: Partial<ProductCategoryDraft> & { beforeId?: string | null }, id?: string) => {
+    const { siblingPositions, ...saved } = await categoryRequest<ProductCategory & {
+      siblingPositions?: { id: string; position: number }[];
+    }>(id ? 'PATCH' : 'POST', draft, id);
+    const positions = new Map(siblingPositions?.map(({ id: siblingId, position }) => [siblingId, position]));
     categoryRevision.current++;
-    setCategoryData((previous) => ({
-      company: selectedCompany,
-      rows: [...(previous && previous.company === selectedCompany ? previous.rows.filter((row) => row.id !== saved.id) : []), saved],
-    }));
-    if (id) setProducts((previous) => previous.map((product) => product.productCategoryId === id ? { ...product, category: saved.name } : product));
+    setCategoryData((previous) => {
+      const rows = previous && previous.company === selectedCompany ? previous.rows : [];
+      return {
+        company: selectedCompany,
+        rows: [
+          ...rows.filter((row) => row.id !== saved.id).map((row) => ({ ...row, position: positions.get(row.id) ?? row.position })),
+          { ...rows.find((row) => row.id === saved.id), ...saved },
+        ],
+      };
+    });
+    const previousCategory = id ? categoriesById.get(id) : undefined;
+    if (previousCategory && (saved.name !== previousCategory.name || saved.parentId !== previousCategory.parentId)) {
+      setProducts((previous) => previous.map((product) => (
+        product.productCategoryId === id ||
+        (!product.productCategoryId && previousCategory.parentId === null && product.category === previousCategory.name)
+          ? { ...product, productCategoryId: saved.id, category: saved.name }
+          : product
+      )));
+    }
+  };
+
+  const deleteCategory = async (category: ProductCategoryRow, replacementId: string | null) => {
+    setDeletingCategory(true);
+    try {
+      const result = await categoryRequest<{ id: string; movedProducts: number }>('DELETE', { replacementId }, category.id);
+      const replacement = replacementId ? categoriesById.get(replacementId) : undefined;
+      categoryRevision.current++;
+      setCategoryData((previous) => {
+        if (!previous || previous.company !== selectedCompany) return previous;
+        return {
+          ...previous,
+          rows: previous.rows.filter((row) => row.id !== result.id).map((row) => (
+            row.id === replacementId && row.productCount !== undefined
+              ? { ...row, productCount: row.productCount + result.movedProducts }
+              : row
+          )),
+        };
+      });
+      if (replacement) setProducts((previous) => previous.map((product) => (
+        product.productCategoryId === result.id ||
+        (!product.productCategoryId && category.parentId === null && product.category === category.name)
+          ? { ...product, productCategoryId: replacement.id, category: replacement.name }
+          : product
+      )));
+      setSelectedCategoryFilter((current) => current === result.id ? 'ALL' : current);
+    } catch (error) {
+      await fetchAllData();
+      throw error;
+    } finally {
+      setDeletingCategory(false);
+    }
   };
 
   const pendingReceivables = [
@@ -1876,6 +1931,21 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
           categories={workspaceCategories}
           onCreate={saveCategory}
           onUpdate={(id, changes) => saveCategory(changes, id)}
+          onMove={(id, changes) => saveCategory(changes, id)}
+          deleting={deletingCategory}
+          renderDelete={(category, disabled, onDeleted) => (
+            <ProductCategoryDelete
+              key={category.id}
+              category={category}
+              categories={categories}
+              productCount={category.productCount ?? products.filter((product) => categoryFor(product)?.id === category.id).length}
+              disabled={disabled}
+              onDelete={async (replacementId) => {
+                await deleteCategory(category, replacementId);
+                onDeleted();
+              }}
+            />
+          )}
           onClose={() => setManageCategories(false)}
         />
       )}

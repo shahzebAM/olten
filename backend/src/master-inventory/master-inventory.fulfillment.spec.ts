@@ -188,7 +188,7 @@ describe('legacy inventory mutations with tracked stock', () => {
     });
     expect(database.productCategory.findUnique).toHaveBeenCalledWith({
       where: { id_company: { id: 'locking-screws', company: 'Surgicom' } },
-      select: { id: true, name: true, parentId: true },
+      select: { id: true, name: true, parentId: true, position: true },
     });
     expect(database.productCategory.create).not.toHaveBeenCalled();
   });

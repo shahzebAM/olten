@@ -28,6 +28,7 @@ import {
   LegacySuperAdminOnly,
 } from '../auth/legacy-erp-auth.guard';
 import {
+  deleteProductCategory,
   getProductCategories,
   itemCategory,
   productCategoryTransaction,
@@ -267,6 +268,16 @@ export class MasterInventoryController {
     @Body() input: unknown,
   ) {
     return saveProductCategory(this.prisma, company, input, id);
+  }
+
+  @Delete('products/categories/:id')
+  @LegacySuperAdminOnly()
+  removeProductCategory(
+    @Headers('x-company') company: string,
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
+    return deleteProductCategory(this.prisma, company, id, input);
   }
 
   @Get('products/supplier-options')

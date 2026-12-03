@@ -2,9 +2,12 @@ export type ProductCategory = {
   id: string;
   name: string;
   parentId: string | null;
+  position?: number;
+  productCount?: number;
 };
 
 export type ProductCategoryDraft = Pick<ProductCategory, 'name' | 'parentId'>;
+export type ProductCategoryMove = { parentId: string | null; beforeId: string | null };
 
 export type ProductCategoryRow = ProductCategory & {
   depth: number;
@@ -14,7 +17,9 @@ export type ProductCategoryRow = ProductCategory & {
 
 export function productCategoryHierarchy(categories: readonly ProductCategory[]): ProductCategoryRow[] {
   const childrenByParent = new Map<string | null, ProductCategory[]>();
-  for (const category of [...categories].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const category of [...categories].sort((a, b) =>
+    (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER)
+    || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))) {
     const siblings = childrenByParent.get(category.parentId) ?? [];
     siblings.push(category);
     childrenByParent.set(category.parentId, siblings);

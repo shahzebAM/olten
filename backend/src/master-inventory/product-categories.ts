@@ -7,7 +7,12 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { object, text } from '../importation/importation.validation';
 
 type Tx = Prisma.TransactionClient;
-const categoryFields = { id: true, name: true, parentId: true } as const;
+const categoryFields = {
+  id: true,
+  name: true,
+  parentId: true,
+  position: true,
+} as const;
 type Category = Prisma.ProductCategoryGetPayload<{
   select: typeof categoryFields;
 }>;
@@ -16,12 +21,92 @@ function listCategories(tx: Tx, company: string) {
   return tx.productCategory.findMany({
     where: { company },
     select: categoryFields,
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    orderBy: [{ position: 'asc' }, { name: 'asc' }, { id: 'asc' }],
   });
 }
 
-export function getProductCategories(prisma: PrismaClient, company: string) {
-  return listCategories(prisma, company);
+export async function getProductCategories(
+  prisma: PrismaClient,
+  company: string,
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const categories = await listCategories(tx, company);
+      const groups = await tx.product.groupBy({
+        where: { company },
+        by: ['productCategoryId', 'category'],
+        _count: { _all: true },
+      });
+      const linked = new Map<string, number>();
+      const legacy = new Map<string, number>();
+      for (const group of groups) {
+        const counts = group.productCategoryId === null ? legacy : linked;
+        const key = group.productCategoryId ?? group.category;
+        counts.set(key, (counts.get(key) ?? 0) + group._count._all);
+      }
+      return categories.map((category) => ({
+        ...category,
+        productCount:
+          (linked.get(category.id) ?? 0) +
+          (category.parentId === null ? (legacy.get(category.name) ?? 0) : 0),
+      }));
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
+type CategoryPosition = Pick<Category, 'id' | 'position'>;
+
+function categoryPlacement(
+  categories: Category[],
+  current: Category | undefined,
+  parentId: string | null,
+  beforeId: string | null,
+) {
+  const destination = categories.filter(
+    (row) => row.parentId === parentId && row.id !== current?.id,
+  );
+  const position =
+    beforeId === null
+      ? destination.length
+      : destination.findIndex((row) => row.id === beforeId);
+  if (position < 0)
+    throw new BadRequestException(
+      'The category to place before must be a sibling in the destination.',
+    );
+  const changes: CategoryPosition[] = [];
+  const addChange = (row: Category, index: number) => {
+    if (row.position !== index) changes.push({ id: row.id, position: index });
+  };
+  destination.forEach((row, index) =>
+    addChange(row, index < position ? index : index + 1),
+  );
+  if (current && current.parentId !== parentId) {
+    categories
+      .filter(
+        (row) => row.parentId === current.parentId && row.id !== current.id,
+      )
+      .forEach(addChange);
+  }
+  return { position, siblingPositions: changes };
+}
+
+async function updateCategoryPositions(
+  tx: Tx,
+  company: string,
+  changes: CategoryPosition[],
+) {
+  if (changes.length === 0) return;
+  const values = Prisma.join(
+    changes.map(
+      ({ id, position }) => Prisma.sql`(${id}::text, ${position}::integer)`,
+    ),
+  );
+  await tx.$executeRaw`
+    UPDATE "ProductCategory" AS category SET "position" = changed.position
+    FROM (VALUES ${values}) AS changed(id, position)
+    WHERE category."company" = ${company} AND category."id" = changed.id
+  `;
 }
 
 async function lockCategories(tx: Tx, company: string) {
@@ -125,6 +210,10 @@ export async function saveProductCategory(
     input.parentId === null || input.parentId === undefined
       ? input.parentId
       : text(input.parentId, 'Parent category', true, 100);
+  const beforeId =
+    input.beforeId === null || input.beforeId === undefined
+      ? input.beforeId
+      : text(input.beforeId, 'Sibling category', true, 100);
   return await productCategoryTransaction(prisma, async (tx) => {
     await lockCategories(tx, company);
     const categories = await listCategories(tx, company);
@@ -139,7 +228,12 @@ export async function saveProductCategory(
       submittedParent === undefined
         ? (current?.parentId ?? null)
         : submittedParent;
-    if (current?.name === name && current.parentId === parentId) return current;
+    if (
+      current?.name === name &&
+      current.parentId === parentId &&
+      beforeId === undefined
+    )
+      return current;
 
     const depth = parentDepth(byId, parentId, categoryId);
     const height = current ? branchHeight(categories, current.id) : 1;
@@ -149,6 +243,7 @@ export async function saveProductCategory(
       );
 
     if (
+      (!current || current.parentId !== parentId || current.name !== name) &&
       categories.some(
         (category) =>
           category.id !== categoryId &&
@@ -160,20 +255,35 @@ export async function saveProductCategory(
         'A category with this name already exists under the selected parent.',
       );
 
-    if (!current)
-      return tx.productCategory.create({
-        data: { company, name, parentId },
+    const initialPosition =
+      current?.position ??
+      (categories.filter((row) => row.parentId === parentId).at(-1)?.position ??
+        -1) + 1;
+    const { position, siblingPositions } =
+      beforeId !== undefined || (current && current.parentId !== parentId)
+        ? categoryPlacement(categories, current, parentId, beforeId ?? null)
+        : { position: initialPosition, siblingPositions: [] };
+    if (!current) {
+      const created = await tx.productCategory.create({
+        data: { company, name, parentId, position },
         select: categoryFields,
       });
+      await updateCategoryPositions(tx, company, siblingPositions);
+      return { ...created, siblingPositions };
+    }
 
     const saved = await tx.productCategory.update({
       where: { id_company: { id: current.id, company } },
-      data: { name, parentId },
+      data: { name, parentId, position },
       select: categoryFields,
     });
+    await updateCategoryPositions(tx, company, siblingPositions);
     // A legacy item created during rollout can still have a flat category
     // with no ID. Attach such items before leaving this root's old name.
-    if (current.parentId === null)
+    if (
+      current.parentId === null &&
+      (parentId !== null || name !== current.name)
+    )
       await tx.product.updateMany({
         where: { company, category: current.name, productCategoryId: null },
         data: { category: name, productCategoryId: current.id },
@@ -187,7 +297,63 @@ export async function saveProductCategory(
         },
         data: { category: name },
       });
-    return saved;
+    return { ...saved, siblingPositions };
+  });
+}
+
+export async function deleteProductCategory(
+  prisma: PrismaClient,
+  company: string,
+  id: string,
+  value: unknown,
+) {
+  const input = object(value ?? {});
+  const replacementId =
+    input.replacementId == null
+      ? null
+      : text(input.replacementId, 'Replacement category', true, 100);
+  return productCategoryTransaction(prisma, async (tx) => {
+    await lockCategories(tx, company);
+    const categories = await listCategories(tx, company);
+    const category = categories.find((row) => row.id === id);
+    if (!category)
+      throw new NotFoundException('Category not found in this workspace.');
+    if (categories.some((row) => row.parentId === id))
+      throw new ConflictException(
+        'Move its subcategories before deleting this category.',
+      );
+
+    const products: Prisma.ProductWhereInput = {
+      company,
+      OR: [
+        { productCategoryId: id },
+        ...(category.parentId === null
+          ? [{ productCategoryId: null, category: category.name }]
+          : []),
+      ],
+    };
+    let movedProducts = 0;
+    if (replacementId !== null) {
+      const replacement = categories.find(
+        (row) => row.id === replacementId && row.id !== id,
+      );
+      if (!replacement)
+        throw new BadRequestException(
+          'Choose a different replacement category in this workspace.',
+        );
+      const moved = await tx.product.updateMany({
+        where: products,
+        data: { category: replacement.name, productCategoryId: replacement.id },
+      });
+      movedProducts = moved.count;
+    } else if (await tx.product.count({ where: products })) {
+      throw new ConflictException(
+        'Choose a replacement category for the existing products.',
+      );
+    }
+
+    await tx.productCategory.delete({ where: { id_company: { id, company } } });
+    return { id, movedProducts };
   });
 }
 
@@ -236,7 +402,7 @@ export async function itemCategory(
   const roots = await tx.productCategory.findMany({
     where: { company, parentId: null },
     select: categoryFields,
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    orderBy: [{ position: 'asc' }, { name: 'asc' }, { id: 'asc' }],
   });
   const category =
     roots.find((root) => root.name === raw) ??
@@ -245,7 +411,7 @@ export async function itemCategory(
       (root) => root.name.trim().toLowerCase() === name.toLowerCase(),
     ) ??
     (await tx.productCategory.create({
-      data: { company, name },
+      data: { company, name, position: (roots.at(-1)?.position ?? -1) + 1 },
       select: categoryFields,
     }));
   return { category: category.name, productCategoryId: category.id };

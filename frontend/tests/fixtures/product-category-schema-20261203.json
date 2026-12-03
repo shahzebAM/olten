@@ -10,6 +10,7 @@
     "  company  String",
     "  name     String",
     "  parentId String?",
+    "  position Int @default(0)",
     "  parent   ProductCategory? @relation(\"ProductCategoryTree\", fields: [parentId, company], references: [id, company], onDelete: Restrict, onUpdate: Restrict)",
     "  children ProductCategory[] @relation(\"ProductCategoryTree\")",
     "  products Product[]",
