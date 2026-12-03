@@ -1290,7 +1290,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
   };
 
   return (
-    <div className={'directory-workspace catalog-workspace flex h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden' + (activeView === 'products' ? ' catalog-grid-view' : '')}>
+    <div className="directory-workspace catalog-workspace catalog-grid-view flex h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden">
       {canFinance && costHistoryProduct && <ProductCostHistory api={API_BASE_URL} company={selectedCompany} product={costHistoryProduct} onClose={() => setCostHistoryProduct(null)} />}
       
       {toast && (
@@ -1337,7 +1337,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
             <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="catalog-menu-toggle md:hidden font-black text-slate-900 px-3 py-2 bg-slate-100 rounded-lg text-xs shrink-0">MENU</button>
             <div className="directory-title truncate hidden sm:block">
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tighter truncate">
-                {activeView === 'products' ? 'Product Catalog' : activeView === 'movements' ? 'Historical Ledger' : activeView === 'warehouses' ? 'Warehouses' : 'Physical Receiving'}
+                {activeView === 'products' ? 'Product Catalog' : activeView === 'movements' ? 'Stock Ledger' : activeView === 'warehouses' ? 'Warehouses' : 'Receiving'}
               </h2>
             </div>
           </div>
@@ -1504,9 +1504,12 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                                   <div className="min-w-0">
                                     <div className="catalog-product-name" title={p.name}>{p.name}</div>
                                     <div className="catalog-product-codes">
-                                      <span className="truncate" title={p.sku}>{p.sku}</span>
+                                      <span className="catalog-item-code" title={'SKU: ' + p.sku}>{p.sku}</span>
+                                      {p.barcode && p.barcode !== p.sku && (
+                                        <span className="catalog-item-code catalog-barcode">Barcode {p.barcode}</span>
+                                      )}
                                       {p.cmdn && (
-                                        <span className="truncate" title={'CMDN: ' + p.cmdn}>CMDN: {p.cmdn}</span>
+                                        <span className="catalog-meta">CMDN: {p.cmdn}</span>
                                       )}
                                     </div>
                                   </div>
@@ -1599,79 +1602,70 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
           {/* VIEW: RECEIVING (NEW P.O. PLACEMENT QUEUE) */}
           {activeView === 'receiving' && (
-            <div className="catalog-receiving max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300 p-4 sm:p-6">
-              {importReceivingError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{importReceivingError}</p>}
-              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col flex-1 overflow-hidden relative">
-                <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">
-                  <div>
-                    <h3 className="font-bold text-slate-800 uppercase tracking-widest text-sm">Delivery Placement Queue</h3>
-                    <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest">Assign delivered P.O. items to physical facilities</p>
-                  </div>
-                </div>
-                <div className="flex-1 overflow-auto w-full">
-                  <table className="w-full text-left text-sm whitespace-nowrap min-w-[800px] border-collapse">
-                    <thead className="bg-white shadow-sm sticky top-0 z-20">
-                      <tr>
-                        <th className="py-4 px-6 font-black text-slate-500 uppercase tracking-widest text-[10px] border-b border-slate-200">Ref / P.O. Number</th>
-                        <th className="py-4 px-6 font-black text-slate-500 uppercase tracking-widest text-[10px] border-b border-slate-200">Supplier Origin</th>
-                        <th className="py-4 px-6 font-black text-slate-500 uppercase tracking-widest text-[10px] text-center border-b border-slate-200">Items to Place</th>
-                        <th className="py-4 px-6 font-black text-slate-500 uppercase tracking-widest text-[10px] text-center border-b border-slate-200">Delivery Status</th>
-                        <th className="py-4 px-6 font-black text-slate-500 uppercase tracking-widest text-[10px] text-right border-b border-slate-200">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {pendingReceivables.length === 0 ? (
-                        <tr><td colSpan={5} className="py-20 text-center text-slate-400 font-medium">No verified deliveries pending placement.</td></tr>
-                      ) : (
-                        pendingReceivables.map(po => {
-                          const itemsToPlace = po.items?.filter((i: any) => i.confirmedQty && i.confirmedQty > 0) || [];
-                          return (
-                            <tr key={po.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-4 px-6">
-                                <div className="font-mono text-sm font-black text-sky-700">{po.poNumber}</div>
-                                <div className="text-[10px] font-bold text-slate-400 mt-0.5">Ref: {po.osReference || 'N/A'}</div>
-                              </td>
-                              <td className="py-4 px-6 font-bold text-slate-700 uppercase">{po.supplierName || 'Unknown Vendor'}</td>
-                              <td className="py-4 px-6 text-center font-black text-slate-700">
-                                {itemsToPlace.length} Lines
-                              </td>
-                              <td className="py-4 px-6 text-center">
-                                <span className={`px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded-md ${po.status === 'Partially Received' ? 'bg-amber-100 text-amber-700 border border-amber-200' : 'bg-emerald-100 text-emerald-700 border border-emerald-200'}`}>
-                                  {po.status}
-                                </span>
-                              </td>
-                              <td className="py-4 px-6 text-right">
-                                <button onClick={() => { 
-                                    setPlacementPo(po); 
-                                    const initDest: Record<string, string> = {};
-                                    itemsToPlace.forEach((i: any) => initDest[i.id] = 'MASTER');
-                                    setPlacementDestinations(initDest);
-                                  }} 
-                                  className="px-4 py-2 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-colors shadow-sm"
-                                >
-                                  Place Stock
-                                </button>
-                              </td>
-                            </tr>
-                          )
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+            <div className="catalog-receiving catalog-data-view">
+              <div className="catalog-data-toolbar">
+                <h3>Delivery Placement Queue</h3>
+              </div>
+              {importReceivingError && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{importReceivingError}</p>}
+              <div className="directory-table-card directory-table-scroll catalog-grid-scroll" tabIndex={0} role="region" aria-label="Receiving queue table">
+                <table className="catalog-data-table catalog-receiving-table w-full text-left">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ref / P.O. Number</th>
+                      <th scope="col">Supplier Origin</th>
+                      <th scope="col" className="text-right">Lines to place</th>
+                      <th scope="col">Delivery Status</th>
+                      <th scope="col" className="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingReceivables.length === 0 ? (
+                      <tr><td colSpan={5} className="catalog-empty text-center">No verified deliveries pending placement.</td></tr>
+                    ) : (
+                      pendingReceivables.map(po => {
+                        const itemsToPlace = po.items?.filter((i: any) => i.confirmedQty && i.confirmedQty > 0) || [];
+                        return (
+                          <tr key={po.id}>
+                            <td>
+                              <div className="catalog-item-code">{po.poNumber}</div>
+                              <div className="catalog-meta">Ref: {po.osReference || 'N/A'}</div>
+                            </td>
+                            <td>{po.supplierName || 'Unknown Vendor'}</td>
+                            <td className="text-right font-semibold">{itemsToPlace.length}</td>
+                            <td>
+                              <span className={`catalog-status ${po.status === 'Partially Received' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200'}`}>
+                                {po.status}
+                              </span>
+                            </td>
+                            <td className="text-right">
+                              <button onClick={() => {
+                                  setPlacementPo(po);
+                                  const initDest: Record<string, string> = {};
+                                  itemsToPlace.forEach((i: any) => initDest[i.id] = 'MASTER');
+                                  setPlacementDestinations(initDest);
+                                }}
+                                className="catalog-table-button bg-slate-900 text-white"
+                              >
+                                Place Stock
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
          {/* VIEW: MOVEMENTS (LEDGER) */}
           {activeView === 'movements' && (
-            <div className="catalog-ledger flex flex-col flex-1 h-full w-full max-w-[1600px] mx-auto animate-in fade-in duration-300 p-4 sm:p-6 gap-4 min-h-0">
-              
-              {/* FILTERS CONTAINER */}
-              <div className="catalog-ledger-filters flex flex-col sm:flex-row flex-wrap gap-4 items-end bg-white p-4 rounded-2xl border border-slate-200 shadow-sm shrink-0">
-                <div className="flex flex-col gap-1 w-full sm:w-auto sm:flex-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Transaction Type</label>
-                  <select value={ledgerFilterType} onChange={e => setLedgerFilterType(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl font-bold outline-none text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer">
+            <div className="catalog-data-view">
+              <div className="catalog-ledger-filters catalog-data-toolbar">
+                <label>
+                  <span>Transaction Type</span>
+                  <select value={ledgerFilterType} onChange={e => setLedgerFilterType(e.target.value)}>
                     <option value="ALL">All Transactions</option>
                     <option value="RECEIVE">Receives</option>
                     <option value="ISSUE">Issues</option>
@@ -1679,50 +1673,50 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                     <option value="TRANSFER">Transfers</option>
                     <option value="ADJUST">Adjustments</option>
                   </select>
-                </div>
-                <div className="flex flex-col gap-1 w-full sm:w-auto sm:flex-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Start Date</label>
-                  <input type="date" value={ledgerStartDate} onChange={e => setLedgerStartDate(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl font-bold outline-none text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div className="flex flex-col gap-1 w-full sm:w-auto sm:flex-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">End Date</label>
-                  <input type="date" value={ledgerEndDate} onChange={e => setLedgerEndDate(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl font-bold outline-none text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div className="flex w-full sm:w-auto sm:ml-auto">
-                  <button onClick={() => { setLedgerFilterType('ALL'); setLedgerStartDate(''); setLedgerEndDate(''); }} className="w-full sm:w-auto px-5 py-2.5 border border-slate-200 rounded-xl font-bold uppercase text-xs hover:bg-slate-50 transition-colors h-[42px]">Clear Filters</button>
-                </div>
+                </label>
+                <label>
+                  <span>Start Date</span>
+                  <input type="date" value={ledgerStartDate} onChange={e => setLedgerStartDate(e.target.value)} />
+                </label>
+                <label>
+                  <span>End Date</span>
+                  <input type="date" value={ledgerEndDate} onChange={e => setLedgerEndDate(e.target.value)} />
+                </label>
+                <button onClick={() => { setLedgerFilterType('ALL'); setLedgerStartDate(''); setLedgerEndDate(''); }} className="catalog-table-button border border-slate-200 hover:bg-slate-50">Clear Filters</button>
               </div>
 
-              <div className="directory-table-card directory-table-scroll bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto" tabIndex={0} role="region" aria-label="Stock ledger table">
-                <table className="w-full text-left border-collapse min-w-[1000px]">
-                  <thead className="bg-slate-50 border-b border-slate-200">
+              <div className="directory-table-card directory-table-scroll catalog-grid-scroll" tabIndex={0} role="region" aria-label="Stock ledger table">
+                <table className="catalog-data-table catalog-ledger-table w-full text-left">
+                  <thead>
                     <tr>
-                      <th className="py-4 px-5 text-xs font-bold uppercase tracking-widest text-slate-500">Timestamp</th>
-                      <th className="py-4 px-5 text-xs font-bold uppercase tracking-widest text-slate-500">Item</th>
-                      <th className="py-4 px-5 text-xs font-bold uppercase tracking-widest text-slate-500">Type / Qty</th>
-                      <th className="py-4 px-5 text-xs font-bold uppercase tracking-widest text-slate-500">Audit Info</th>
+                      <th scope="col">Timestamp</th>
+                      <th scope="col">Item</th>
+                      <th scope="col">Type / Qty</th>
+                      <th scope="col">Audit Info</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {filteredMovements.map(m => (
-                      <tr key={m.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-4 px-5 text-xs font-medium text-slate-500">{new Date(m.date).toLocaleString()}</td>
-                        <td className="py-4 px-5">
-                          <div className="font-black text-slate-900 text-sm uppercase">{m.productName}</div>
-                          <div className="text-[10px] font-bold text-slate-500 mt-0.5">{m.sku}</div>
+                      <tr key={m.id}>
+                        <td>{new Date(m.date).toLocaleString()}</td>
+                        <td>
+                          <div className="catalog-product-name">{m.productName}</div>
+                          <span className="catalog-item-code" title={'SKU: ' + m.sku}>{m.sku}</span>
                         </td>
-                        <td className="py-4 px-5">
-                          <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase ${m.type === 'RECEIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : m.type === 'RETURN' ? 'bg-sky-50 text-sky-700 border border-sky-200' : m.type === 'ISSUE' ? 'bg-rose-50 text-rose-700 border border-rose-200' : m.type === 'TRANSFER' ? 'bg-amber-50 text-amber-700 border border-amber-200' : m.type === 'ADJUST' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}`}>{m.type}</span>
-                          <span className="ml-3 font-black text-slate-900">{m.quantity}</span>
+                        <td>
+                          <div className="catalog-movement-quantity">
+                            <span className={`catalog-status ${m.type === 'RECEIVE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : m.type === 'RETURN' ? 'bg-sky-50 text-sky-700 border-sky-200' : m.type === 'ISSUE' ? 'bg-rose-50 text-rose-700 border-rose-200' : m.type === 'TRANSFER' ? 'bg-amber-50 text-amber-700 border-amber-200' : m.type === 'ADJUST' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>{m.type}</span>
+                            <span className="font-semibold">{m.quantity}</span>
+                          </div>
                         </td>
-                        <td className="py-4 px-5">
-                          <div className="text-xs font-bold text-slate-900">{m.warehouse?.name || (m.type === 'TRANSFER' || m.type === 'RETURN' ? 'Transfer / Return Log' : 'Master Placement')}</div>
-                          <div className="text-[10px] font-medium text-slate-500 mt-1">Ref: {m.reference || 'N/A'} | User: {m.user} | Bal: {m.previousStock} → {m.newStock}</div>
-                          {m.remarks && <div className="text-[10px] font-bold text-sky-700 mt-1 uppercase bg-sky-50 inline-block px-1.5 py-0.5 rounded">{m.remarks}</div>}
+                        <td>
+                          <div className="font-semibold">{m.warehouse?.name || (m.type === 'TRANSFER' || m.type === 'RETURN' ? 'Transfer / Return Log' : 'Master Placement')}</div>
+                          <div className="catalog-meta">Ref: {m.reference || 'N/A'} | User: {m.user} | Bal: {m.previousStock} → {m.newStock}</div>
+                          {m.remarks && <div className="catalog-meta">{m.remarks}</div>}
                         </td>
                       </tr>
                     ))}
-                    {filteredMovements.length === 0 && <tr><td colSpan={4} className="py-12 text-center text-sm font-medium text-slate-400 uppercase">No movements match current filters.</td></tr>}
+                    {filteredMovements.length === 0 && <tr><td colSpan={4} className="catalog-empty text-center">No movements match current filters.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -1731,110 +1725,123 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
       {/* VIEW: WAREHOUSES */}
           {activeView === 'warehouses' && (
-            <div className="catalog-warehouses flex flex-col h-full w-full max-w-[1600px] mx-auto animate-in fade-in duration-300 space-y-4 p-4 sm:p-6 min-h-0">
-              <div className="catalog-warehouse-toolbar flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm shrink-0">
-                 
-                 {/* SEARCH BAR MOVED HERE */}
-                 <div className="relative w-full sm:w-80 shrink-0">
-                   <svg className="w-5 h-5 absolute left-3 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                   <input type="text" placeholder="SEARCH HUBS OR ITEMS..." value={warehouseSearchQuery} onChange={(e) => setWarehouseSearchQuery(e.target.value)} className="w-full pl-10 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold uppercase outline-none focus:ring-2 focus:ring-blue-500 transition-shadow shadow-sm" />
-                 </div>
-                 
-                 {/* Compact Action Buttons */}
-                 <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                   {isAuthorizedAdmin && ( <button onClick={() => { setEditingWarehouseId(null); setWarehouseForm({name: '', address: '', status: 'Active'}); setActiveWarehouseModal('REGISTER'); }} className="px-4 py-2 bg-blue-600 text-white rounded-lg font-bold uppercase text-[10px] shadow-sm hover:bg-blue-700 transition-colors">+ Register</button> )}
-                   <button onClick={() => setActiveWarehouseModal('ADJUST')} className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-bold uppercase text-[10px] shadow-sm hover:bg-indigo-700 transition-colors">Adjust Stock</button>
-                   <button onClick={() => setActiveWarehouseModal('TRANSFER')} className="px-4 py-2 bg-amber-500 text-white rounded-lg font-bold uppercase text-[10px] shadow-sm hover:bg-amber-600 transition-colors">Transfer</button>
-                 </div>
+            <div className="catalog-warehouses catalog-data-view">
+              <div className="catalog-warehouse-toolbar catalog-data-toolbar">
+                <div className="catalog-search relative w-full sm:w-72">
+                  <svg className="absolute text-slate-400" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                  <input
+                    type="search"
+                    aria-label="Search warehouses or items"
+                    placeholder="Search hubs or items"
+                    value={warehouseSearchQuery}
+                    onChange={(e) => setWarehouseSearchQuery(e.target.value)}
+                    className="w-full bg-white border"
+                  />
+                </div>
+                <div className="catalog-actions flex flex-wrap">
+                  {isAuthorizedAdmin && (
+                    <button type="button" onClick={() => { setEditingWarehouseId(null); setWarehouseForm({name: '', address: '', status: 'Active'}); setActiveWarehouseModal('REGISTER'); }} className="bg-blue-600 text-white hover:bg-blue-700">+ Register</button>
+                  )}
+                  <button type="button" onClick={() => setActiveWarehouseModal('ADJUST')} className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Adjust Stock</button>
+                  <button type="button" onClick={() => setActiveWarehouseModal('TRANSFER')} className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Transfer</button>
+                </div>
               </div>
-              {/* GRID ACCORDION LAYOUT */}
-              <div className="flex-1 overflow-y-auto min-h-0 pt-4 pb-12">
-                 {displayedWarehouses.length === 0 ? (
-                    <div className="text-center text-slate-400 font-bold py-12">No facilities found.</div>
-                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
-                      {displayedWarehouses.map(w => {
-                        const whStocks = hubStock.filter(h => String(h.warehouseId) === String(w.id) && h.quantity > 0);
-                     const filteredWhStocks = whStocks.filter(stk => {
-  const p = products.find(prod => Number(prod.id) === Number(stk.productId) || String(prod.sku) === String(stk.sku));
-  
-  // 1. Filter by the local accordion search box
-  const localQ = (localAccordionSearch[w.id] || '').toLowerCase();
-  if (localQ && !(p?.name.toLowerCase().includes(localQ) || stk.sku.toLowerCase().includes(localQ))) {
-     return false;
-  }
+              <div className="directory-table-card directory-table-scroll catalog-grid-scroll" tabIndex={0} role="region" aria-label="Warehouses table">
+                <table className="catalog-data-table catalog-warehouse-table w-full text-left">
+                  <thead>
+                    <tr>
+                      <th scope="col">Warehouse</th>
+                      <th scope="col">Address</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayedWarehouses.length === 0 && (
+                      <tr><td colSpan={2} className="catalog-empty text-center text-slate-500">No facilities found.</td></tr>
+                    )}
+                    {displayedWarehouses.map(w => {
+                      const whStocks = hubStock.filter(h => String(h.warehouseId) === String(w.id) && h.quantity > 0);
+                      const localQuery = (localAccordionSearch[w.id] || '').toLowerCase();
+                      const globalQuery = warehouseSearchQuery.toLowerCase();
+                      const warehouseMatchesSearch = !globalQuery || w.name.toLowerCase().includes(globalQuery) || w.address.toLowerCase().includes(globalQuery);
+                      const filteredWhStocks = whStocks.map(stock => ({
+                        stock,
+                        product: products.find(p => Number(p.id) === Number(stock.productId) || String(p.sku) === String(stock.sku)),
+                      })).filter(({ stock, product }) => {
+                        const matches = (query: string) => product?.name.toLowerCase().includes(query) || stock.sku.toLowerCase().includes(query);
+                        return (!localQuery || matches(localQuery)) && (warehouseMatchesSearch || matches(globalQuery));
+                      });
+                      const isExpanded = expandedWarehouseId === w.id;
 
-  // 2. Existing global warehouse search logic
-  if (!warehouseSearchQuery) return true;
-  const q = warehouseSearchQuery.toLowerCase();
-  if (w.name.toLowerCase().includes(q) || w.address.toLowerCase().includes(q)) return true;
-  return p?.name.toLowerCase().includes(q) || stk.sku.toLowerCase().includes(q);
-});
-
-                        const isExpanded = expandedWarehouseId === w.id;
-
-                        return (
-                          <div key={w.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col transition-all duration-300">
-                             {/* ACCORDION HEADER */}
-                             <button 
-                               onClick={() => setExpandedWarehouseId(isExpanded ? null : w.id)}
-                               className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors text-left"
-                             >
-                                <div className="flex-1 min-w-0 pr-4">
-                                   <div className="font-black text-slate-900 uppercase text-sm truncate">{w.name}</div>
-                                   <div className="text-[10px] font-bold text-slate-500 mt-1 truncate">{w.address || `WH-${w.id.toString().padStart(3, '0')}`}</div>
-                                </div>
-                                <div className="shrink-0 text-slate-400 bg-slate-100 p-2 rounded-full">
-                                  <svg className={`w-4 h-4 transform transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7" />
-                                  </svg>
-                                </div>
-                             </button>
-
-                             {/* ACCORDION BODY (STOCKS) */}
-                             {isExpanded && (
-                               <div className="px-5 pb-5 pt-2 border-t border-slate-100 bg-slate-50 animate-in slide-in-from-top-2">
-                                 <div className="flex justify-between items-center mb-3 gap-3">
-  <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest shrink-0">
-    Stored Assets ({filteredWhStocks.length})
-  </div>
-  <input 
-    type="text" 
-    placeholder="Filter this hub..." 
-    value={localAccordionSearch[w.id] || ''} 
-    onChange={(e) => setLocalAccordionSearch(prev => ({ ...prev, [w.id]: e.target.value }))} 
-    className="w-full max-w-[160px] px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-[10px] font-bold uppercase outline-none focus:border-slate-400 shadow-sm"
-  />
-</div>
-                                  <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
-                                    {whStocks.length === 0 ? ( 
-                                      <span className="text-xs text-slate-400 font-medium italic">Facility is currently empty.</span> 
-                                    ) : filteredWhStocks.length === 0 && warehouseSearchQuery ? ( 
-                                      <span className="text-xs text-slate-400 font-medium italic">No matching items inside.</span> 
-                                    ) : (
-                                      filteredWhStocks.map(stk => {
-                                        const p = products.find(prod => Number(prod.id) === Number(stk.productId) || String(prod.sku) === String(stk.sku));
-                                        return (
-                                          <div key={stk.id} className="flex justify-between items-center bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
-                                         <div className="flex flex-col min-w-0 flex-1 mr-3 items-start">
-  <div className="text-xs font-bold uppercase text-slate-900 truncate w-full">{p?.name || stk.sku}</div>
-  <div className="mt-1.5 font-mono text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 shadow-sm">{p?.sku}</div>
-</div>
-                                            <div className="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100 shrink-0 shadow-sm">
-                                              {stk.quantity} <span className="text-[8px] text-blue-400">{p?.unit}</span>
-                                            </div>
-                                          </div>
-                                        )
-                                      })
-                                    )}
+                      return (
+                        <React.Fragment key={w.id}>
+                          <tr>
+                            <td>
+                              <button
+                                type="button"
+                                className="catalog-warehouse-toggle"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedWarehouseId(isExpanded ? null : w.id)}
+                              >
+                                <svg className="catalog-warehouse-caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="m6 9 6 6 6-6" /></svg>
+                                <span>{w.name}</span>
+                              </button>
+                            </td>
+                            <td>{w.address || 'WH-' + w.id.toString().padStart(3, '0')}</td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="catalog-warehouse-details">
+                              <td colSpan={2}>
+                                <div className="catalog-warehouse-stock-header">
+                                  <span className="font-semibold">Stored items ({filteredWhStocks.length})</span>
+                                  <div className="catalog-search relative">
+                                    <svg className="absolute text-slate-400" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                                    <input
+                                      type="search"
+                                      aria-label={'Filter items in ' + w.name}
+                                      placeholder="Filter this hub"
+                                      value={localAccordionSearch[w.id] || ''}
+                                      onChange={(e) => setLocalAccordionSearch(prev => ({ ...prev, [w.id]: e.target.value }))}
+                                      className="w-full bg-white border"
+                                    />
                                   </div>
-                               </div>
-                             )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                 )}
+                                </div>
+                                <table className="catalog-data-table catalog-warehouse-stock-table w-full text-left" aria-label={w.name + ' stock'}>
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">Product</th>
+                                      <th scope="col">SKU</th>
+                                      <th scope="col">Barcode</th>
+                                      <th scope="col" className="text-right">Stock</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {filteredWhStocks.length === 0 && (
+                                      <tr><td colSpan={4} className="catalog-empty text-center text-slate-500">
+                                        {whStocks.length === 0 ? 'Facility is currently empty.' : 'No matching items inside.'}
+                                      </td></tr>
+                                    )}
+                                    {filteredWhStocks.map(({ stock, product }) => {
+                                      const sku = product?.sku || stock.sku;
+                                      const barcode = product?.barcode;
+                                      return (
+                                        <tr key={stock.id}>
+                                          <td className="catalog-product-name">{product?.name || stock.sku}</td>
+                                          <td><span className="catalog-item-code" title={sku}>{sku}</span></td>
+                                          <td>{barcode === sku ? 'Same as SKU' : barcode ? <span className="catalog-item-code catalog-barcode">{barcode}</span> : '—'}</td>
+                                          <td className="catalog-amount text-right">{stock.quantity} {product?.unit}</td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -1845,13 +1852,13 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
       {/* NEW P.O. PLACEMENT MODAL */}
       {placementPo && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[200] flex justify-center items-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden max-h-[90vh] animate-in zoom-in-95 duration-200">
+          <div role="dialog" aria-modal="true" aria-labelledby="placement-dialog-title" className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden max-h-[90vh] animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-sky-100 flex justify-between items-center bg-sky-500 text-white shrink-0">
               <div>
-                <h3 className="text-xl font-black uppercase tracking-tight">Route Delivery: {placementPo.poNumber}</h3>
+                <h3 id="placement-dialog-title" className="text-xl font-black uppercase tracking-tight">Route Delivery: {placementPo.poNumber}</h3>
                 <p className="text-[10px] font-bold text-sky-100 uppercase tracking-widest mt-1">Assign arriving stock to specific facilities</p>
               </div>
-              <button onClick={() => setPlacementPo(null)} className="p-1.5 bg-black/10 hover:bg-black/20 rounded-full transition-colors">
+              <button onClick={() => setPlacementPo(null)} aria-label="Close stock placement" className="p-1.5 bg-black/10 hover:bg-black/20 rounded-full transition-colors">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
@@ -1867,7 +1874,7 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
                   <div key={item.id} className={`bg-white p-5 rounded-2xl border shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${!prodExists ? 'border-rose-200 bg-rose-50/30 opacity-70' : 'border-slate-200'}`}>
                     <div>
                       <div className="text-sm font-black uppercase text-slate-900">{item.productName}</div>
-                      <div className="text-[10px] font-bold text-slate-500 mt-1 uppercase tracking-widest">{item.sku}</div>
+                      <span className="catalog-item-code" title={'SKU: ' + item.sku}>{item.sku}</span>
                       {placementPo.goodsReceiptId && <div className="text-xs text-slate-500 mt-1">Batch: {item.batchNumber || '—'} · Expiry: {item.expirationDate?.slice(0, 10) || '—'}</div>}
                       {!prodExists && <div className="text-[10px] font-bold text-rose-500 mt-1 uppercase tracking-widest">NOT IN CATALOG - WILL BE SKIPPED</div>}
                     </div>

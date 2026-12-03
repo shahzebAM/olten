@@ -8,8 +8,8 @@ import ts from 'typescript';
 // financial expressions, pagination, badges and data-bound JSX. Only CSS and
 // the accessibility attributes added to the existing controls are excluded.
 const baseline = {
-  // Includes the compact product grid with separate sales price and cost cells.
-  MasterInventory: 'c90ab0de527d4c50085b37ecf5be4b526dfabcab4770f9ab8cb8a3f195d8a28a',
+  // Includes the shared compact inventory grids and highlighted item codes.
+  MasterInventory: '0f7702842aa2e6369ce6d026689cbcbe77c927f4f848229615752631bc31abe6',
   CustomerModule: 'a72d82d658f827cf080b81683a0c30f5a45f21ecb708da1d5ffd862b596665c7',
 };
 
