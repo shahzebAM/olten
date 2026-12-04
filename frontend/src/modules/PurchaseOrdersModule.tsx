@@ -248,7 +248,7 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
   const totals = calculateTotals();
 
   return (
-    <div className="order-entry-workspace order-po-workspace flex flex-col h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden print:h-auto print:overflow-visible">
+    <div className={`order-entry-workspace order-po-workspace flex flex-col h-screen w-full bg-[#F8FAFC] font-sans text-slate-900 overflow-hidden print:h-auto print:overflow-visible ${visibleTab === 'generate' ? 'order-po-entry' : ''}`}>
       {toast && (
         <div className={`fixed bottom-6 right-6 z-[200] px-5 py-3.5 rounded-xl shadow-xl font-bold text-sm ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'}`}>
           {toast.message}
@@ -281,7 +281,7 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
       </div>
 
       <main className={`order-po-main flex-1 overflow-y-auto p-8 flex flex-col ${visibleTab === 'fulfillment' ? 'print:overflow-visible' : 'print:hidden'}`}>
-        <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col relative">
+        <div className="order-po-body w-full max-w-7xl mx-auto flex-1 flex flex-col relative">
 
           {/* =========================================
               TAB 1: P.O. LEDGER
@@ -379,10 +379,6 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
                     placeholder="PO-000000"
                   />
                   <p className="order-po-number-note">Suggested number; advances on save if already taken.</p>
-                  <label className="order-po-vat">
-                    <input type="checkbox" checked={poForm.isVatApplied} onChange={e => setPoForm({...poForm, isVatApplied: e.target.checked})} className="w-4 h-4" />
-                    <span>Apply 12% VAT</span>
-                  </label>
                 </div>
               </div>
 
@@ -416,24 +412,28 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
                     ))}
                   </tbody>
                 </table>
-                <div className="order-po-add-row flex justify-between items-center">
-                  <span>Note: Assigned items load automatically</span>
-                  <button onClick={addPoItem} className="border hover:bg-slate-50">
-                    + Add Ad-hoc Row
-                  </button>
-                </div>
+              </div>
+              <div className="order-po-add-row flex justify-between items-center">
+                <span>Note: Assigned items load automatically</span>
+                <button onClick={addPoItem} className="border hover:bg-slate-50">
+                  + Add Ad-hoc Row
+                </button>
               </div>
 
               {/* Totals & Submit */}
               <div className="order-po-totals flex justify-between items-center border-t">
-                <button onClick={handleGeneratePO} disabled={isLoading || numberLoading} className="disabled:opacity-50 text-white transition-colors">
-                  {isLoading ? 'Processing...' : 'Issue Purchase Order'}
-                </button>
+                <label className="order-po-vat">
+                  <input type="checkbox" checked={poForm.isVatApplied} onChange={e => setPoForm({...poForm, isVatApplied: e.target.checked})} className="w-4 h-4" />
+                  <span>Apply 12% VAT</span>
+                </label>
                 <div className="order-po-summary">
                   <div className="flex justify-between text-sm font-bold text-slate-500"><span>Subtotal:</span><span className="font-mono">₱{totals.subtotal.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>
                   {poForm.isVatApplied && <div className="flex justify-between text-sm font-bold text-slate-500"><span>VAT (12%):</span><span className="font-mono">₱{totals.vatAmount.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>}
                   <div className="flex justify-between text-2xl font-black text-slate-900 pt-2 border-t border-slate-900"><span>Total:</span><span className="font-mono text-sky-700">₱{totals.grandTotal.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>
                 </div>
+                <button onClick={handleGeneratePO} disabled={isLoading || numberLoading} className="disabled:opacity-50 text-white transition-colors">
+                  {isLoading ? 'Processing...' : 'Issue Purchase Order'}
+                </button>
               </div>
 
             </div>

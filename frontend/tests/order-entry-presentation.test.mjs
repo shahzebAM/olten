@@ -14,7 +14,8 @@ const baseline = {
     documents: 'db549a2097fc23cf2097106d47140cd72b5e4835e0c3b2dd35b6da5514dbe2ba',
   },
   PurchaseOrdersModule: {
-    code: '3c6581434a6ae6d9a3db95035711c7a61bd0ad5e4da6f68ae817b21046dc1870',
+    // VAT and the add-row control are docked below the scrollable items.
+    code: '46298972c837c171abe5e5e5b999aad6a15b3a1b4de8fdcb4752ca7375e6e551',
     documentMarker: '{/* RECEIVE PO MODAL */}',
     documents: 'd869f3a02223f4818088da9fa7fcac17c7ea9549e70493f33534fe2123b1c08c',
   },
