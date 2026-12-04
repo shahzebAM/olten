@@ -668,6 +668,37 @@ const handleSubmit = async () => {
             </div>
           </div>
 
+          <div className="order-os-item-search">
+            <div className="order-product-picker">
+              <input
+                type="text" aria-label="Search item code or description" placeholder={selectedCustomer ? 'Find an item' : 'Select a customer to find items'} value={productSearch}
+                onChange={e => { setProductSearch(e.target.value); setShowProductDropdown(true); }}
+                onFocus={() => setShowProductDropdown(true)}
+                onBlur={() => setTimeout(() => setShowProductDropdown(false), 200)}
+                onKeyDown={handleSearchKeyDown}
+                disabled={!selectedCustomer}
+                className="order-grid-amount placeholder:text-slate-500 disabled:opacity-50"
+              />
+              {showProductDropdown && productSearch.trim().length >= 2 && !isSearchingProducts && (
+                <div ref={searchDropdownRef} className="order-product-results absolute top-full left-0 mt-1 w-[400px] bg-white border border-slate-300 rounded-lg shadow-2xl max-h-72 overflow-y-auto z-40">
+                  {productSearchResults.map((p, i) => (
+                    <div key={p.id} onMouseDown={(e) => { e.preventDefault(); handleAddProduct(p); }} onMouseEnter={() => setHighlightedIndex(i)} className={`px-4 py-3 border-b border-slate-100 cursor-pointer flex justify-between items-center transition-colors ${highlightedIndex === i ? 'bg-indigo-50' : 'hover:bg-indigo-50 bg-white'}`}>
+                      <div>
+                          <span className="font-bold text-slate-900 uppercase block">{p.name}</span>
+                          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">{p.sku}</span>
+                      </div>
+                      {activeCategoryPrices[p.id] !== undefined && (
+                          <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold border border-amber-200">
+                              TIERED: ₱{Number(activeCategoryPrices[p.id]).toFixed(2)}
+                          </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="order-os-lines flex-1 overflow-auto bg-slate-50/30 relative flex flex-col" role="region" aria-label="Order items" tabIndex={0}>
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <colgroup>
@@ -697,7 +728,7 @@ const handleSubmit = async () => {
 
                   return (
                     <tr key={item.productId}>
-                      <td className="font-mono font-semibold tabular-nums">{item.sku}</td>
+                      <td className="order-grid-code font-mono font-semibold tabular-nums">{item.sku}</td>
                       <td>
                         <select aria-label={`Stock site for ${item.sku}`} value={item.selectedWarehouseName ?? ''} onChange={e => handleSelectWarehouse(idx, e.target.value || null)} className="order-grid-site">
                           <option value="">All sites · {item.warehouseQty}</option>
@@ -726,37 +757,6 @@ const handleSubmit = async () => {
                   );
                 })}
 
-                <tr>
-                  <td className="relative">
-                      <input 
-                        type="text" aria-label="Search item code or description" placeholder="Find an item" value={productSearch}
-                        onChange={e => { setProductSearch(e.target.value); setShowProductDropdown(true); }}
-                        onFocus={() => setShowProductDropdown(true)}
-                        onBlur={() => setTimeout(() => setShowProductDropdown(false), 200)}
-                        onKeyDown={handleSearchKeyDown}
-                        disabled={!selectedCustomer}
-                        className="order-grid-amount placeholder:text-slate-500 disabled:opacity-50"
-                      />
-                    {showProductDropdown && productSearch.trim().length >= 2 && !isSearchingProducts && (
-                      <div ref={searchDropdownRef} className="absolute top-full left-0 mt-1 w-[400px] bg-white border border-slate-300 rounded-lg shadow-2xl max-h-72 overflow-y-auto z-40">
-                        {productSearchResults.map((p, i) => (
-                          <div key={p.id} onMouseDown={(e) => { e.preventDefault(); handleAddProduct(p); }} onMouseEnter={() => setHighlightedIndex(i)} className={`px-4 py-3 border-b border-slate-100 cursor-pointer flex justify-between items-center transition-colors ${highlightedIndex === i ? 'bg-indigo-50' : 'hover:bg-indigo-50 bg-white'}`}>
-                            <div>
-                                <span className="font-bold text-slate-900 uppercase block">{p.name}</span>
-                                <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">{p.sku}</span>
-                            </div>
-                            {activeCategoryPrices[p.id] !== undefined && (
-                                <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold border border-amber-200">
-                                    TIERED: ₱{Number(activeCategoryPrices[p.id]).toFixed(2)}
-                                </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                  <td colSpan={6}></td>
-                </tr>
               </tbody>
             </table>
           </div>

@@ -269,13 +269,13 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
       </header>
 
       <div className="order-po-tabs bg-white border-b border-slate-200 px-8 py-3 flex flex-wrap gap-4 shrink-0 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.02)] z-10 print:hidden">
-        {canPurchase && <><button onClick={() => setActiveTab('generate')} className={`px-5 py-2 rounded-lg text-sm font-black uppercase tracking-wider transition-colors ${visibleTab === 'generate' ? 'bg-sky-700 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}>
+        {canPurchase && <><button onClick={() => setActiveTab('generate')} aria-pressed={visibleTab === 'generate'} className="transition-colors">
           Generate P.O.
         </button>
-        <button onClick={() => setActiveTab('ledger')} className={`px-5 py-2 rounded-lg text-sm font-black uppercase tracking-wider transition-colors ${visibleTab === 'ledger' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}>
+        <button onClick={() => setActiveTab('ledger')} aria-pressed={visibleTab === 'ledger'} className="transition-colors">
           P.O. Ledger
         </button></>}
-        {fulfillmentContent && <button onClick={() => setActiveTab('fulfillment')} className={`px-5 py-2 rounded-lg text-sm font-black uppercase tracking-wider transition-colors ${visibleTab === 'fulfillment' ? 'bg-cyan-700 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}>
+        {fulfillmentContent && <button onClick={() => setActiveTab('fulfillment')} aria-pressed={visibleTab === 'fulfillment'} className="transition-colors">
           Fulfillment
         </button>}
       </div>
@@ -350,86 +350,86 @@ export default function PurchaseOrdersModule({ selectedCompany, loginUsername, A
               TAB 2: GENERATE P.O.
           ========================================= */}
           {visibleTab === 'generate' && (
-            <div className="order-po-editor bg-white border border-slate-300 rounded-2xl shadow-sm flex flex-col p-8 space-y-8">
+            <div className="order-po-editor bg-white border flex flex-col">
               
-              <div className="order-po-details flex flex-col sm:flex-row justify-between items-start border-b border-slate-200 pb-6 gap-6">
-                <div className="space-y-4 max-w-xl w-full">
+              <div className="order-po-details border-b">
+                <div className="order-po-party-fields">
                   <div>
-                    <label htmlFor="purchase-order-supplier" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Select Supplier *</label>
-                    <select id="purchase-order-supplier" value={poForm.supplierId} onChange={e => handleSupplierChange(e.target.value)} className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-sky-600 bg-white">
+                    <label htmlFor="purchase-order-supplier" className="order-po-field-label">Select Supplier *</label>
+                    <select id="purchase-order-supplier" value={poForm.supplierId} onChange={e => handleSupplierChange(e.target.value)}>
                       <option value="">-- Choose Vendor --</option>
                       {suppliers.map(sup => <option key={sup.id} value={sup.id}>{sup.legalName}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="purchase-order-source-os" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Source O.S. *</label>
-                    <input id="purchase-order-source-os" required type="text" placeholder="e.g. OS-2026-001" value={poForm.osReference} onChange={e => setPoForm({...poForm, osReference: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm font-mono outline-none focus:ring-2 focus:ring-slate-800" />
+                    <label htmlFor="purchase-order-source-os" className="order-po-field-label">Source O.S. *</label>
+                    <input id="purchase-order-source-os" required type="text" placeholder="e.g. OS-2026-001" value={poForm.osReference} onChange={e => setPoForm({...poForm, osReference: e.target.value})} className="font-mono" />
                   </div>
                 </div>
                 
-                <div className="w-full sm:w-auto text-left sm:text-right">
-                  <label htmlFor="purchase-order-number" className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-1">P.O. Number</label>
+                <div className="order-po-number-fields">
+                  <label htmlFor="purchase-order-number" className="order-po-field-label">P.O. Number</label>
                   <input 
                     type="text" 
                     id="purchase-order-number"
                     disabled={numberLoading || isLoading}
                     value={nextPoNumber} 
                     onChange={(e) => setNextPoNumber(e.target.value)}
-                    className="text-3xl font-black font-mono text-sky-700 w-full sm:w-64 outline-none border-b-2 border-transparent hover:border-slate-200 focus:border-sky-300 bg-transparent transition-colors text-left sm:text-right"
+                    className="font-mono"
                     placeholder="PO-000000"
                   />
-                  <p className="mt-2 text-xs text-slate-500">Suggested number; advances on save if already taken.</p>
-                  <label className="flex items-center justify-start sm:justify-end gap-2 mt-4 cursor-pointer">
-                    <input type="checkbox" checked={poForm.isVatApplied} onChange={e => setPoForm({...poForm, isVatApplied: e.target.checked})} className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Apply 12% VAT</span>
+                  <p className="order-po-number-note">Suggested number; advances on save if already taken.</p>
+                  <label className="order-po-vat">
+                    <input type="checkbox" checked={poForm.isVatApplied} onChange={e => setPoForm({...poForm, isVatApplied: e.target.checked})} className="w-4 h-4" />
+                    <span>Apply 12% VAT</span>
                   </label>
                 </div>
               </div>
 
               {/* Items Table */}
-              <div className="order-po-lines border border-slate-200 rounded-xl overflow-hidden" role="region" aria-label="Purchase order items" tabIndex={0}>
-                <table className="w-full text-left text-sm whitespace-nowrap">
-                  <thead className="bg-slate-50 border-b border-slate-200">
+              <div className="order-po-lines" role="region" aria-label="Purchase order items" tabIndex={0}>
+                <table className="w-full text-left">
+                  <thead>
                     <tr>
-                      <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-40">SKU</th>
-                      <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px]">Product Name</th>
-                      <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-24 text-center">Qty</th>
-                      <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-40 text-right">Unit Cost (₱)</th>
-                      <th className="py-3 px-4 font-black text-slate-500 uppercase tracking-widest text-[10px] w-40 text-right">Line Total</th>
-                      <th className="py-3 px-4 w-12"></th>
+                      <th className="order-line-code">SKU</th>
+                      <th>Product Name</th>
+                      <th className="order-line-qty text-center">Qty</th>
+                      <th className="order-line-price text-right">Unit Cost (₱)</th>
+                      <th className="order-line-total text-right">Line Total</th>
+                      <th className="order-line-action" aria-label="Actions"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {poItems.map((item, idx) => (
                       <tr key={idx} className={item.productId ? 'bg-sky-50/20' : ''}>
-                        <td className="p-2"><input type="text" aria-label={`SKU line ${idx + 1}`} value={item.sku} onChange={e => handleItemChange(idx, 'sku', e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-md font-mono text-xs outline-none focus:border-slate-400 bg-white" placeholder="SKU-001"/></td>
-                        <td className="p-2"><input type="text" aria-label={`Product name line ${idx + 1}`} value={item.productName} onChange={e => handleItemChange(idx, 'productName', e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm font-bold outline-none focus:border-slate-400 bg-white" placeholder="Product Description"/></td>
-                        <td className="p-2"><input type="number" aria-label={`Quantity line ${idx + 1}`} min="1" value={item.requestedQty} onChange={e => handleItemChange(idx, 'requestedQty', Number(e.target.value))} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm font-black text-center outline-none focus:border-slate-400 bg-white"/></td>
-                        <td className="p-2"><input type="number" aria-label={`Unit cost line ${idx + 1}`} min="0" step="0.01" value={item.unitCost} onChange={e => handleItemChange(idx, 'unitCost', Number(e.target.value))} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm font-mono text-right outline-none focus:border-slate-400 bg-white"/></td>
-                        <td className="p-2 text-right font-black font-mono text-slate-700 pr-4">₱{roundSalesLine(item.requestedQty, item.unitCost).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
-                        <td className="p-2 text-center">
+                        <td className="order-po-code"><input type="text" aria-label={`SKU line ${idx + 1}`} value={item.sku} onChange={e => handleItemChange(idx, 'sku', e.target.value)} className="font-mono" placeholder="SKU-001"/></td>
+                        <td><input type="text" aria-label={`Product name line ${idx + 1}`} value={item.productName} onChange={e => handleItemChange(idx, 'productName', e.target.value)} placeholder="Product Description"/></td>
+                        <td><input type="number" aria-label={`Quantity line ${idx + 1}`} min="1" value={item.requestedQty} onChange={e => handleItemChange(idx, 'requestedQty', Number(e.target.value))} className="text-center"/></td>
+                        <td><input type="number" aria-label={`Unit cost line ${idx + 1}`} min="0" step="0.01" value={item.unitCost} onChange={e => handleItemChange(idx, 'unitCost', Number(e.target.value))} className="font-mono text-right"/></td>
+                        <td className="order-po-line-total text-right font-semibold font-mono text-slate-700">₱{roundSalesLine(item.requestedQty, item.unitCost).toLocaleString('en-PH', {minimumFractionDigits: 2})}</td>
+                        <td className="text-center">
                           {poItems.length > 1 && (
-                            <button onClick={() => removePoItem(idx)} className="text-rose-400 hover:text-rose-600 font-bold p-1">✕</button>
+                            <button onClick={() => removePoItem(idx)} aria-label={`Remove line ${idx + 1}`} className="text-rose-700 hover:bg-rose-50 rounded-sm">✕</button>
                           )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-2">Note: Assigned items load automatically</span>
-                  <button onClick={addPoItem} className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-xs font-black text-slate-700 uppercase tracking-widest hover:bg-slate-100 transition-colors shadow-sm">
+                <div className="order-po-add-row flex justify-between items-center">
+                  <span>Note: Assigned items load automatically</span>
+                  <button onClick={addPoItem} className="border hover:bg-slate-50">
                     + Add Ad-hoc Row
                   </button>
                 </div>
               </div>
 
               {/* Totals & Submit */}
-              <div className="order-po-totals flex justify-between items-end pt-6 border-t border-slate-200">
-                <button onClick={handleGeneratePO} disabled={isLoading || numberLoading} className="px-8 py-4 bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white rounded-xl font-black uppercase tracking-widest shadow-lg transition-colors">
+              <div className="order-po-totals flex justify-between items-center border-t">
+                <button onClick={handleGeneratePO} disabled={isLoading || numberLoading} className="disabled:opacity-50 text-white transition-colors">
                   {isLoading ? 'Processing...' : 'Issue Purchase Order'}
                 </button>
-                <div className="w-72 space-y-2">
+                <div className="order-po-summary">
                   <div className="flex justify-between text-sm font-bold text-slate-500"><span>Subtotal:</span><span className="font-mono">₱{totals.subtotal.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>
                   {poForm.isVatApplied && <div className="flex justify-between text-sm font-bold text-slate-500"><span>VAT (12%):</span><span className="font-mono">₱{totals.vatAmount.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>}
                   <div className="flex justify-between text-2xl font-black text-slate-900 pt-2 border-t border-slate-900"><span>Total:</span><span className="font-mono text-sky-700">₱{totals.grandTotal.toLocaleString('en-PH', {minimumFractionDigits: 2})}</span></div>
