@@ -16,6 +16,7 @@ describe('OS-based purchase orders and editable number sequence', () => {
     },
     supplier: { findUnique: jest.fn() },
     orderSlip: { findFirst: jest.fn() },
+    retiredSalesDocumentNumber: { findMany: jest.fn() },
     $transaction: jest.fn(),
     $executeRaw: jest.fn(),
   };
@@ -43,6 +44,7 @@ describe('OS-based purchase orders and editable number sequence', () => {
     controller = new ProcurementController();
     Object.assign(Reflect.get(controller, 'prisma') as object, database);
     database.purchaseOrder.findMany.mockResolvedValue([]);
+    database.retiredSalesDocumentNumber.findMany.mockResolvedValue([]);
     database.purchaseOrder.findUnique.mockResolvedValue(null);
     database.purchaseOrder.create.mockImplementation(
       ({ data }: { data: object }) => Promise.resolve(data),

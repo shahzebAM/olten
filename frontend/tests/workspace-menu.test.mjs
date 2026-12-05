@@ -139,12 +139,31 @@ test('keyboard module drag crosses headings through modules and can target an em
 });
 
 test('workspace editor controls appear for Super Admin only, including when an ordinary admin has unrelated tools', () => {
-  const CompanyModule = loadComponent('../src/modules/CompanyModule.tsx', { '../components/WorkspaceMenuEditor': { __esModule: true, default: () => null } });
+  const CompanyModule = loadComponent('../src/modules/CompanyModule.tsx', {
+    '../components/WorkspaceMenuEditor': { __esModule: true, default: () => null },
+    '../components/ClearTransactionsDialog': { __esModule: true, default: () => null },
+  });
   const props = { isGateway: true, selectedCompany: 'Company A', adminUsers: [], loginUsername: 'demo', onSaveNavigation: () => Promise.resolve(), navigationGroups: defaultWorkspaceMenuGroups() };
   const render = currentUser => renderToStaticMarkup(React.createElement(CompanyModule, { ...props, currentUser, hasUsers: true }));
   assert.match(render({ role: 'Super Admin' }), /Edit company menu/);
   assert.doesNotMatch(render({ role: 'Admin' }), /Edit company menu/);
   assert.doesNotMatch(render({ role: 'Auditor' }), /Edit company menu/);
+});
+
+test('transaction clearing only appears on company cards with server IDs for an exact Super Admin', () => {
+  const CompanyModule = loadComponent('../src/modules/CompanyModule.tsx', {
+    '../components/WorkspaceMenuEditor': { __esModule: true, default: () => null },
+    '../components/ClearTransactionsDialog': { __esModule: true, default: () => null },
+  });
+  const props = {
+    isGateway: false, loginUsername: 'demo', hasUsers: true, adminUsers: [],
+    companiesList: ['Company A', 'Company B'], allowedCompanies: { 'Company A': true, 'Company B': true },
+    companyIds: new Map([['Company A', 'server-id'], ['Company B', null]]),
+  };
+  const render = role => renderToStaticMarkup(React.createElement(CompanyModule, { ...props, currentUser: { role } }));
+  assert.match(render('Super Admin'), /aria-label="Clear transactions for Company A"/);
+  assert.doesNotMatch(render('Super Admin'), /Clear transactions for Company B/);
+  for (const role of ['Admin', 'Staff Member', 'super admin']) assert.doesNotMatch(render(role), /Clear transactions/);
 });
 
 test('editor presents accessible drag/move controls, escapes headings and does not save during rendering', () => {

@@ -85,6 +85,7 @@ describe('sales Phase 2 fulfillment integration', () => {
       delete: jest.fn(),
     },
     orderSlipItem: { deleteMany: jest.fn(), update: jest.fn() },
+    retiredSalesDocumentNumber: { findMany: jest.fn().mockResolvedValue([]) },
     packingList: {
       findMany: jest.fn(),
       create: jest.fn(),

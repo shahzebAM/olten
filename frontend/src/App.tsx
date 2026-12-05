@@ -28,6 +28,8 @@ const apiConfig = resolveApiConfig(import.meta.env.VITE_API_BASE_URL, import.met
 export const API_BASE_URL = apiConfig.baseUrl;
 const Phase3Module = lazy(() => import('./modules/Phase3Module'));
 
+type CompanyRecord = { name: string; id: string | null };
+
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginUsername, setLoginUsername] = useState('');
@@ -39,7 +41,10 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
   const [targetCustomerId, setTargetCustomerId] = useState<string | null>(null);
   const [invoiceDeliveryId, setInvoiceDeliveryId] = useState<string | undefined>();
   
-  const [companiesList, setCompaniesList] = useState<string[]>(['Surgicom', 'Olten', 'Ordent']);
+  const [companies, setCompanies] = useState<CompanyRecord[]>(() =>
+    ['Surgicom', 'Olten', 'Ordent'].map(name => ({ name, id: null }))
+  );
+  const companiesList = companies.map(company => company.name);
 
   const [globalModules, setGlobalModules] = useState<any>(() => {
     const saved = localStorage.getItem('dev_global_modules');
@@ -198,7 +203,11 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
         if (kind === 'admins') setAdminUsers(data);
         else if (companyListVersion === companyListVersionRef.current) {
           // A snapshot requested before a completed create/delete is stale.
-          setCompaniesList(data.map((company: any) => company.name));
+          setCompanies(data.flatMap((company: Partial<CompanyRecord> | null) =>
+            typeof company?.name === 'string'
+              ? [{ name: company.name, id: typeof company.id === 'string' && company.id ? company.id : null }]
+              : []
+          ));
         }
         return true;
       } catch {
@@ -300,8 +309,12 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
           return; 
         }
 
+        const created: Partial<CompanyRecord> | null = await res.json().catch(() => null);
+        const id = created?.name === newCompany && typeof created.id === 'string' && created.id ? created.id : null;
         companyListVersionRef.current += 1;
-        setCompaniesList(previous => previous.includes(newCompany) ? previous : [...previous, newCompany]);
+        setCompanies(previous => previous.some(company => company.name === newCompany)
+          ? previous
+          : [...previous, { name: newCompany, id }]);
       } catch (e) { 
         alert("Network Error: Could not reach the backend server.");
         console.error(e); 
@@ -329,7 +342,7 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
         }
         if (!mountedRef.current || !authRef.current.isAuthenticated || getApiAuthHeaders().Authorization !== headers.Authorization) return;
         companyListVersionRef.current += 1;
-        setCompaniesList(previous => previous.filter(company => company !== companyToRemove));
+        setCompanies(previous => previous.filter(company => company.name !== companyToRemove));
         if (selectedCompanyRef.current === companyToRemove) {
           setSelectedCompany(null);
           setActiveModule('none');
@@ -441,7 +454,8 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
   if (!selectedCompany && activeModule !== 'users') return (
     <CompanyModule
       isGateway={false} allowedCompanies={allowedCompanies} hasUsers={hasUsers}
-      companiesList={companiesList} onAddCompany={handleAddCompany} onRemoveCompany={handleRemoveCompany}
+      companiesList={companiesList} companyIds={new Map(companies.map(({ name, id }) => [name, id]))}
+      onAddCompany={handleAddCompany} onRemoveCompany={handleRemoveCompany}
       onSelectCompany={setSelectedCompany} onManageUsers={() => setActiveModule('users')} onLogout={handleLogout}
       loginUsername={loginUsername} currentUser={currentUser} API_BASE_URL={API_BASE_URL}
       adminUsers={adminUsers} // <-- FED DIRECTLY FROM THE LIVE POLLING

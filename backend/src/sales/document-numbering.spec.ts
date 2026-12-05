@@ -12,6 +12,7 @@ describe('server-assigned sales document numbers', () => {
     purchaseOrder: { findMany: jest.fn() },
     quotation: { findMany: jest.fn() },
     packingList: { findMany: jest.fn() },
+    retiredSalesDocumentNumber: { findMany: jest.fn() },
     $executeRaw: jest.fn(),
   };
   const database = { ...tx, $transaction: jest.fn() };
@@ -27,6 +28,7 @@ describe('server-assigned sales document numbers', () => {
     jest.resetAllMocks();
     for (const [delegate] of Object.values(delegates))
       delegate.findMany.mockResolvedValue([]);
+    tx.retiredSalesDocumentNumber.findMany.mockResolvedValue([]);
     tx.$executeRaw.mockResolvedValue(1);
     database.$transaction.mockImplementation(
       (work: (value: typeof tx) => Promise<unknown>) => work(tx),
@@ -84,6 +86,19 @@ describe('server-assigned sales document numbers', () => {
       'QT-0102',
     );
     expect(tx.orderSlip.findMany).not.toHaveBeenCalled();
+  });
+
+  it('reserves numbers cleared by a company reset across workspaces and OS/FO types', async () => {
+    tx.retiredSalesDocumentNumber.findMany.mockResolvedValue([
+      { number: 'FO-000001' },
+    ]);
+    await expect(
+      nextDocumentNumber(client, 'FO', 'Another company'),
+    ).resolves.toBe('FO-000002');
+    expect(tx.retiredSalesDocumentNumber.findMany).toHaveBeenCalledWith({
+      where: { family: 'OS', number: { startsWith: 'FO-' } },
+      select: { number: true },
+    });
   });
 
   it('uses packing-list history independently of final orders', async () => {

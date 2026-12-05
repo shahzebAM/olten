@@ -4,7 +4,11 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 export type DocumentKind = 'OS' | 'FO' | 'PO' | 'QT' | 'PL';
 type NumberClient = Pick<
   Prisma.TransactionClient,
-  'orderSlip' | 'purchaseOrder' | 'quotation' | 'packingList'
+  | 'orderSlip'
+  | 'purchaseOrder'
+  | 'quotation'
+  | 'packingList'
+  | 'retiredSalesDocumentNumber'
 >;
 
 const fields = {
@@ -114,9 +118,16 @@ export async function nextDocumentNumber(
       : `${kind}-000001`;
   }
   const match = seed.match(/^(.*?)(\d+)$/);
-  const used = new Set(
-    await readNumbers(client, kind, undefined, match?.[1] || undefined),
-  );
+  const prefix = match?.[1] || undefined;
+  const used = new Set(await readNumbers(client, kind, undefined, prefix));
+  const retired = await client.retiredSalesDocumentNumber.findMany({
+    where: {
+      family: kind === 'FO' ? 'OS' : kind,
+      number: match ? (prefix ? { startsWith: prefix } : undefined) : seed,
+    },
+    select: { number: true },
+  });
+  for (const { number } of retired) used.add(number);
   if (!match) {
     if (used.has(seed))
       throw new ConflictException(

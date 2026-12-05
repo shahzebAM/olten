@@ -45,10 +45,20 @@ function withoutApprovedInventorySchema(content) {
     }
     schema = schema.replace(original, block);
   }
-  for (const [model, lines] of Object.entries({ ...approval.addedModels, ProductCategory: hierarchy.addedModel })) {
+  for (const [model, lines] of Object.entries({
+    ...approval.addedModels,
+    ProductCategory: hierarchy.addedModel,
+    RetiredSalesDocumentNumber: [
+      'model RetiredSalesDocumentNumber {',
+      '  family String',
+      '  number String',
+      '  @@id([family, number])',
+      '}',
+    ],
+  })) {
     const models = [...schema.matchAll(new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'gm'))];
     assert.equal(models.length, 1, `The added ${model} model must occur once`);
-    assert.equal(models[0][0], lines.join('\n'), `${model}: the entire added model is fixed to the reviewed inventory definition`);
+    assert.equal(models[0][0], lines.join('\n'), `${model}: the entire added model is fixed to the reviewed definition`);
     schema = schema.replace(models[0][0], '');
   }
   return schema;

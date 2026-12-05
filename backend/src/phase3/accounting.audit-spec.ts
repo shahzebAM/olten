@@ -269,6 +269,7 @@ describe('Independent accounting audit: fixed-point amounts and reconciliation',
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(({ data }: { data: { subtotal: number } }) => data),
       },
+      retiredSalesDocumentNumber: { findMany: jest.fn().mockResolvedValue([]) },
       orderSlip: {
         findFirst: jest.fn().mockResolvedValue({ status: 'Generated' }),
       },

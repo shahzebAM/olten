@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  Header,
   NotFoundException,
   Param,
   Post,
@@ -22,6 +23,7 @@ import {
 } from '../auth/company-auth.guard';
 import { DocumentService } from '../documentation/document.service';
 import { validateCompanyNavigation } from './company-navigation';
+import { clearCompanyTransactions, previewCompanyReset } from './company-reset';
 
 const prisma = new PrismaClient();
 
@@ -152,6 +154,36 @@ export class CompaniesController {
   @Post()
   async create(@Body() data: { name: string }) {
     return prisma.company.create({ data: { name: data.name } });
+  }
+
+  @Post(':id/clear-transactions/preview')
+  @Header('Cache-Control', 'no-store')
+  previewClearTransactions(
+    @Param('id') id: string,
+    @Req() request: CompanyRequest,
+  ) {
+    return previewCompanyReset(
+      prisma,
+      id,
+      request.headers['x-company'],
+      request.companyUser,
+    );
+  }
+
+  @Post(':id/clear-transactions')
+  @Header('Cache-Control', 'no-store')
+  clearTransactions(
+    @Param('id') id: string,
+    @Req() request: CompanyRequest,
+    @Body() body: unknown,
+  ) {
+    return clearCompanyTransactions(
+      prisma,
+      id,
+      request.headers['x-company'],
+      request.companyUser,
+      body,
+    );
   }
 
   @Delete(':name')

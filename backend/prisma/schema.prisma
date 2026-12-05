@@ -1396,4 +1396,10 @@ model ErpAuditLog {
   @@index([company, entityType, entityId])
 }
 
+model RetiredSalesDocumentNumber {
+  family String
+  number String
+  @@id([family, number])
+}
+
 
