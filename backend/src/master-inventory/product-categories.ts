@@ -175,6 +175,7 @@ function categoryConflict(error: unknown): never {
 export async function productCategoryTransaction<Result>(
   prisma: PrismaClient,
   write: (tx: Tx) => Promise<Result>,
+  timeout?: number,
 ): Promise<Result> {
   // Legacy product edits already use serializable transactions. Start every
   // category writer at that isolation level so a snapshot taken before the
@@ -183,6 +184,7 @@ export async function productCategoryTransaction<Result>(
     try {
       return await prisma.$transaction(write, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        ...(timeout === undefined ? {} : { timeout }),
       });
     } catch (error) {
       if (
@@ -358,6 +360,37 @@ export async function deleteProductCategory(
 }
 
 type ItemCategory = { category: string; productCategoryId: string | null };
+
+// One locked tree per import. Match sibling names, since separate branches
+// can use the same subcategory name.
+export async function importCategoryResolver(tx: Tx, company: string) {
+  await lockCategories(tx, company);
+  const categories = await listCategories(tx, company);
+  return async (path: string[]): Promise<ItemCategory> => {
+    let parentId: string | null = null;
+    let category!: Category;
+    for (const name of path) {
+      const siblings = categories.filter((row) => row.parentId === parentId);
+      category =
+        siblings.find((row) => row.name === name) ??
+        siblings.find(
+          (row) => row.name.trim().toLowerCase() === name.toLowerCase(),
+        ) ??
+        (await tx.productCategory.create({
+          data: {
+            company,
+            name,
+            parentId,
+            position: (siblings.at(-1)?.position ?? -1) + 1,
+          },
+          select: categoryFields,
+        }));
+      if (!siblings.includes(category)) categories.push(category);
+      parentId = category.id;
+    }
+    return { category: category.name, productCategoryId: category.id };
+  };
+}
 
 export async function itemCategory(
   tx: Tx,

@@ -30,10 +30,15 @@ import {
 import {
   deleteProductCategory,
   getProductCategories,
+  importCategoryResolver,
   itemCategory,
   productCategoryTransaction,
   saveProductCategory,
 } from './product-categories';
+import {
+  importSkuKey,
+  readProductCatalogImport,
+} from './product-catalog-import';
 
 const productTextFields = [
   ['manufacturerPartNumber', 'Manufacturer part number', 100],
@@ -244,6 +249,133 @@ export class MasterInventoryController {
   async findAllProducts(@Query('company') company: string) {
     if (!company) return [];
     return this.prisma.product.findMany({ where: { company }, orderBy: { id: 'desc' } });
+  }
+
+  @Post('products/import')
+  @LegacySuperAdminOnly()
+  importProducts(
+    @Headers('x-company') company: string,
+    @Body() input: unknown,
+  ) {
+    const { rows, username } = readProductCatalogImport(input);
+    return productCategoryTransaction(
+      this.prisma,
+      async (tx) => {
+        const resolveCategory = await importCategoryResolver(tx, company);
+        const products = await tx.product.findMany({
+          where: { company },
+          select: {
+            id: true,
+            sku: true,
+            name: true,
+            category: true,
+            productCategoryId: true,
+            currentStock: true,
+            purchasePrice: true,
+            deletedAt: true,
+          },
+        });
+        const bySku = new Map<string, (typeof products)[number][]>();
+        for (const product of products) {
+          const key = importSkuKey(product.sku);
+          const matches = bySku.get(key) ?? [];
+          matches.push(product);
+          bySku.set(key, matches);
+        }
+        let updated = 0;
+        let unchanged = 0;
+        const newProducts: Prisma.ProductCreateManyInput[] = [];
+        for (const row of rows) {
+          const matches = bySku.get(row.key) ?? [];
+          const existing = matches[0];
+          if (matches.length > 1 || existing?.deletedAt) {
+            throw new ConflictException(
+              `Row ${row.rowNumber} matches multiple products or an archived item. Review this item code in the catalog.`,
+            );
+          }
+          if (!existing) {
+            newProducts.push({
+              company,
+              sku: row.sku,
+              name: row.name,
+              ...(await resolveCategory(row.path ?? ['General'])),
+              purchasePrice: row.purchasePrice ?? null,
+              currentStock: row.currentStock ?? 0,
+              sellingPrice: 0,
+              unit: 'pcs',
+              vatSetting: 'NONE',
+              barcode: row.sku.toUpperCase(),
+            });
+            continue;
+          }
+          const category = row.path
+            ? await resolveCategory(row.path)
+            : undefined;
+          const data: Prisma.ProductUncheckedUpdateInput = {};
+          if (row.name !== existing.name) data.name = row.name;
+          if (
+            category &&
+            (category.productCategoryId !== existing.productCategoryId ||
+              category.category !== existing.category)
+          ) {
+            Object.assign(data, category);
+          }
+          if (
+            row.purchasePrice !== undefined &&
+            row.purchasePrice !== existing.purchasePrice
+          ) {
+            data.purchasePrice = row.purchasePrice;
+          }
+          if (
+            row.currentStock !== undefined &&
+            row.currentStock !== existing.currentStock
+          ) {
+            await lockProduct(tx, company, existing.id);
+            await assertLegacyStockFloor(
+              tx,
+              company,
+              existing.id,
+              'MASTER',
+              row.currentStock,
+            );
+            await this.assertUntrackedMutation(tx, company, existing.id);
+            data.currentStock = row.currentStock;
+          }
+          if (Object.keys(data).length) {
+            await tx.product.update({
+              where: { id: existing.id, company },
+              data,
+            });
+            updated++;
+          } else unchanged++;
+        }
+        const inserted = newProducts.length
+          ? await tx.product.createManyAndReturn({
+              data: newProducts,
+              select: { id: true, sku: true, name: true, currentStock: true },
+            })
+          : [];
+        const received = inserted.filter((product) => product.currentStock > 0);
+        if (received.length) {
+          await tx.inventoryMovement.createMany({
+            data: received.map((product) => ({
+              company,
+              sku: product.sku,
+              productId: product.id,
+              productName: product.name,
+              type: 'RECEIVE',
+              quantity: product.currentStock,
+              previousStock: 0,
+              newStock: product.currentStock,
+              remarks: 'Initial System Entry (Master Stock)',
+              user: username,
+            })),
+          });
+        }
+        return { created: inserted.length, updated, unchanged };
+      },
+      30000,
+    );
   }
 
   @Get('products/categories')

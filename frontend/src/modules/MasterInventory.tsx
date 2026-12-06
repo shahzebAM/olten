@@ -4,6 +4,7 @@ import type { ProductPostingFields } from './phase3/ProfilePanels';
 import { money } from './phase3/api';
 import * as XLSX from 'xlsx';
 import { getApiAuthHeaders, expireApiSession } from '../lib/apiSession';
+import { makeCatalogSampleWorkbook, readCatalogWorkbook } from '../lib/productCatalogWorkbook';
 import { productCategoryHierarchy } from '../lib/productCategoryHierarchy';
 import type { ProductCategory, ProductCategoryDraft, ProductCategoryRow } from '../lib/productCategoryHierarchy';
 import ProductCategoryManager from './ProductCategoryManager';
@@ -902,9 +903,13 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   const handleExportExcel = () => {
     try {
+      if (!workspaceCategories && products.some(product => product.productCategoryId)) {
+        showToast('Wait for the product categories to load before exporting.', 'error');
+        return;
+      }
       const priceColumn = selectedPricingTierFilter ? "Tier Price (₱)" : "General Price (₱)";
       const exportData = products.map(p => ({
-        "SKU": p.sku, "Product Name": p.name, "Category": p.category,
+        "SKU": p.sku, "Product Name": p.name, "Category": categoryFor(p)?.path.replaceAll(' › ', ' > ') ?? p.category,
         "Cost Price (₱)": p.purchasePrice, [priceColumn]: catalogPrice(p),
         "Master Stock": p.currentStock, "Unit": p.unit, "Reorder Level": p.reorderLevel,
         "Barcode": p.barcode || 'N/A', "Status": p.isActive ? "Active" : "Inactive"
@@ -919,93 +924,42 @@ export default function MasterInventory({ selectedCompany, loginUsername, API_BA
 
   // --- BULK EXCEL IMPORT LOGIC ---
   const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    if (!window.confirm("Import catalog? Existing SKUs will have their names, cost prices, and stock updated. New SKUs will be created.")) {
-       if (fileInputRef.current) fileInputRef.current.value = '';
-       return;
-    }
-
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file || !isAuthorizedAdmin || isProcessing) return;
+    const authorization = getApiAuthHeaders().Authorization;
     setIsProcessing(true);
-    const reader = new FileReader();
-    
-    reader.onload = async (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsname = wb.SheetNames[0];
-        const data: any[] = XLSX.utils.sheet_to_json(wb.Sheets[wsname]);
-
-        let successCount = 0;
-        let errorCount = 0;
-
-        const importPromises = data.map(async (row) => {
-          // Smart column header matching (works with your exported file or a fresh template)
-          const sku = String(row['SKU'] || row['sku'] || '').trim();
-          const name = String(row['Product Name'] || row['Name'] || row['name'] || '').trim();
-          const qty = parseInt(row['Master Stock'] || row['Qty'] || row['Quantity'] || row['qty'] || 0, 10) || 0;
-          const costPrice = parseFloat(row['Cost Price (₱)'] || row['Cost Price'] || row['Cost'] || 0) || 0;
-
-          if (!sku || !name) return; // Skip empty rows
-
-          const existingProd = products.find(p => p.sku.toUpperCase() === sku.toUpperCase());
-
-          try {
-              if (existingProd) {
-                  // UPDATE EXISTING PRODUCT
-                  await fetch(`${API_BASE_URL}/products/${existingProd.id}`, {
-                      method: 'PATCH',
-                      headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany, 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ name, purchasePrice: costPrice, currentStock: qty })
-                  });
-              } else {
-                  // CREATE NEW PRODUCT
-                  const payload = {
-                    sku, name, purchasePrice: costPrice, company: selectedCompany,
-                    category: 'General', sellingPrice: 0, minQuantity: 10, reorderLevel: 20, 
-                    unit: 'pcs', vatSetting: 'NONE', barcode: sku.toUpperCase(),
-                    initialQuantity: qty, username: loginUsername
-                  };
-                  await fetch(`${API_BASE_URL}/products`, {
-                      method: 'POST',
-                      headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany, 'Content-Type': 'application/json' },
-                      body: JSON.stringify(payload)
-                  });
-              }
-              successCount++;
-          } catch (err) {
-              errorCount++;
-          }
-        });
-
-        await Promise.all(importPromises);
-        showToast(`Import complete. Success: ${successCount}. Errors: ${errorCount}.`, successCount > 0 ? 'success' : 'error');
-        fetchAllData();
-      } catch (error) {
-        showToast("Error processing Excel file.", "error");
-      } finally {
-        setIsProcessing(false);
-        if (fileInputRef.current) fileInputRef.current.value = '';
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error('Choose an Excel or CSV file under 10 MB.');
+      const rows = readCatalogWorkbook(await file.arrayBuffer());
+      const hasStockOrCost = rows.some(row => row.currentStock !== undefined || row.purchasePrice !== undefined);
+      const prompt = `Import ${rows.length} products into ${selectedCompany}? Existing item codes are updated and new codes are added. Missing categories are created.${hasStockOrCost ? ' Stock and cost cells with values will also be applied.' : ''}`;
+      if (!window.confirm(prompt)) return;
+      if (!authorization || getApiAuthHeaders().Authorization !== authorization) return;
+      const response = await fetch(`${API_BASE_URL}/products/import`, {
+        method: 'POST',
+        headers: { ...getApiAuthHeaders(), 'x-company': selectedCompany, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows, username: loginUsername }),
+      });
+      if (response.status === 401) { expireApiSession(); return; }
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || ![result.created, result.updated, result.unchanged].every(Number.isSafeInteger)) {
+        throw new Error(typeof result?.message === 'string' ? result.message : 'The import could not be confirmed.');
       }
-    };
-    reader.readAsBinaryString(file);
+      showToast(`Import complete. ${result.created} added, ${result.updated} updated, ${result.unchanged} unchanged.`, 'success');
+      categoryRevision.current++;
+      await fetchAllData();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not import this workbook.', 'error');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // --- DOWNLOAD BLANK TEMPLATE LOGIC ---
   const handleDownloadTemplate = () => {
     try {
-      // Creates a clean template with exactly one example row
-      const templateData = [{
-        "SKU": "EXAMPLE-001", 
-        "Product Name": "Sample Surgical Tool", 
-        "Master Stock": 50, 
-        "Cost Price (₱)": 1250.00
-      }];
-      const ws = XLSX.utils.json_to_sheet(templateData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Import_Template");
-      XLSX.writeFile(wb, `Product_Import_Template.xlsx`);
+      XLSX.writeFile(makeCatalogSampleWorkbook(), 'Product_Import_Template.xlsx');
       showToast("Template downloaded successfully.", "success");
     } catch (error) { 
       showToast("Failed to download template.", "error"); 
