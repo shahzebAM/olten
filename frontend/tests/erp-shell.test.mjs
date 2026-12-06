@@ -67,14 +67,21 @@ function withoutApprovedInventorySchema(content) {
 test('workspace shell provides accessible navigation, company context and a skip target', () => {
   const source = readFileSync(new URL('../src/components/ErpShell.tsx', import.meta.url), 'utf8');
   const exports = {};
-  runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require });
-  const html = renderToStaticMarkup(React.createElement(exports.default, { company: 'Company A', title: 'Books', username: 'demo', navigation: React.createElement('nav', null, 'Authorized modules'), onWorkspace() {}, onChangeCompany() {}, onLogout() {} }, React.createElement('p', null, 'Saved records')));
+  runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: id => id === './ClearTransactionsDialog' ? { default: () => null } : require(id) });
+  const props = { company: 'Company A', title: 'Books', username: 'demo', navigation: React.createElement('nav', null, 'Authorized modules'), onWorkspace() {}, onChangeCompany() {}, onLogout() {} };
+  const html = renderToStaticMarkup(React.createElement(exports.default, props, React.createElement('p', null, 'Saved records')));
   assert.match(html, /href="#erp-main"/);
   assert.match(html, /id="erp-main"/);
   assert.match(html, /aria-label="Workspace navigation"/);
   assert.match(html, /aria-label="Collapse navigation" aria-expanded="true"/);
   assert.match(html, /aria-label="Open navigation" aria-controls="erp-navigation" aria-expanded="false"/);
   for (const text of ['Company A', 'Authorized modules', 'Saved records', 'Switch company', 'Sign out']) assert.ok(html.includes(text));
+  assert.doesNotMatch(html, /Clear transactions/);
+  const admin = renderToStaticMarkup(React.createElement(exports.default, { ...props, transactionReset: { companyId: 'company-a', apiBaseUrl: '' } }));
+  assert.match(admin, /Switch company<\/button><button[^>]*aria-label="Clear transactions for Company A"/);
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /isCurrentUserSuperAdmin = currentUser\?\.role === 'Super Admin'/);
+  assert.match(app, /resetCompanyId = isCurrentUserSuperAdmin \? companies\.find\(company => company\.name === selectedCompany\)\?\.id : null/);
 });
 
 test('payroll route remains outside the new shell and its opt-in screen styles', () => {

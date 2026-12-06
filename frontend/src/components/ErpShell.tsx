@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import ClearTransactionsDialog from './ClearTransactionsDialog';
 
-export default function ErpShell({ company, title, username, navigation, children, onWorkspace, onChangeCompany, onLogout, standalone = false }: {
+export default function ErpShell({ company, title, username, navigation, children, onWorkspace, onChangeCompany, onLogout, transactionReset, standalone = false }: {
   company: string;
   title: string;
   username: string;
@@ -9,10 +10,12 @@ export default function ErpShell({ company, title, username, navigation, childre
   onWorkspace: () => void;
   onChangeCompany: () => void;
   onLogout: () => void;
+  transactionReset?: { companyId: string; apiBaseUrl: string };
   standalone?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<string | null>(null);
   // Document uploads retain their existing disabled Gateway action and folder
   // navigation; do not introduce an alternate route around that upload lock.
   if (standalone) return <div className="erp-modern erp-standalone"><div className="erp-content">{children}</div></div>;
@@ -32,10 +35,18 @@ export default function ErpShell({ company, title, username, navigation, childre
       <div className="erp-shell-body">
         <header className="erp-topbar">
           <div className="erp-breadcrumb"><button type="button" className="erp-mobile-menu" aria-label="Open navigation" aria-controls="erp-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(value => !value)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button><button type="button" onClick={onWorkspace}>Workspace</button><span aria-hidden="true">/</span><strong>{title}</strong></div>
-          <div className="erp-topbar-actions"><button type="button" onClick={onChangeCompany}>Switch company</button><span className="erp-user-avatar" aria-hidden="true">{username.slice(0, 2).toUpperCase()}</span><button type="button" onClick={onLogout}>Sign out</button></div>
+          <div className={`erp-topbar-actions${transactionReset ? ' erp-topbar-actions-admin' : ''}`}>
+            <button type="button" className="erp-switch-company" onClick={onChangeCompany}>Switch company</button>
+            {transactionReset && <button type="button" className="erp-clear-transactions" aria-label={`Clear transactions for ${company}`} onClick={() => setResetTarget(transactionReset.companyId)}>Clear transactions</button>}
+            <span className="erp-user-avatar" aria-hidden="true">{username.slice(0, 2).toUpperCase()}</span>
+            <button type="button" onClick={onLogout}>Sign out</button>
+          </div>
         </header>
         <div id="erp-main" tabIndex={-1} className="erp-content">{children}</div>
       </div>
+      {transactionReset && resetTarget === transactionReset.companyId && (
+        <ClearTransactionsDialog key={resetTarget} company={{ id: resetTarget, name: company }} apiBaseUrl={transactionReset.apiBaseUrl} onClose={() => setResetTarget(null)} onCleared={onWorkspace} />
+      )}
     </div>
   );
 }

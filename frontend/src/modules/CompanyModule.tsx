@@ -7,7 +7,6 @@ import { CSS } from '@dnd-kit/utilities';
 import { canEditWorkspaceMenu, getWorkspaceNavigationGroups, matchesWorkspaceModule, normalizeWorkspaceMenuGroups } from '../lib/workspaceNavigation';
 import type { WorkspaceMenuGroup } from '../lib/workspaceNavigation';
 import WorkspaceMenuEditor from '../components/WorkspaceMenuEditor';
-import ClearTransactionsDialog from '../components/ClearTransactionsDialog';
 
 // --- DRAG AND DROP WRAPPER COMPONENT ---
 function SortableModuleCard({ id, children, disabled = false }: { id: string; children: React.ReactNode; disabled?: boolean }) {
@@ -41,7 +40,7 @@ export default function CompanyModule({
   selectedCompany, loginUsername, currentUser, adminUsers = [],
   hasPayroll, hasAiDocs, hasProducts, hasInventory, hasWarehouses, hasPurchasing, hasSales, hasImportation,
   hasFinance, hasBooks, hasService, hasExecutive, hasAiAssistant,
-  onChangeCompany, onSelectModule, onAddCompany, onRemoveCompany, companiesList = [], companyIds, API_BASE_URL,
+  onChangeCompany, onSelectModule, onAddCompany, onRemoveCompany, companiesList = [], API_BASE_URL,
   navigationOnly = false, activeModule = 'none', onWorkspace,
   navigationGroups, navigationVersion, navigationLoading = false, navigationError = '', onSaveNavigation
 }: any) {
@@ -51,7 +50,6 @@ export default function CompanyModule({
   const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' } | null>(null);
   const [moduleSearch, setModuleSearch] = useState('');
   const [menuEditor, setMenuEditor] = useState<{ groups: WorkspaceMenuGroup[]; version?: number } | null>(null);
-  const [resetTarget, setResetTarget] = useState<{ name: string; id: string } | null>(null);
   const [deletingCompany, setDeletingCompany] = useState<string | null>(null);
   const deletingCompanyRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
@@ -68,7 +66,6 @@ export default function CompanyModule({
   
   // Check if current user is allowed to rearrange modules and view admin tools
   const isAdmin = currentUser?.role === 'Super Admin' || hasUsers;
-  const canClearTransactions = currentUser?.role === 'Super Admin';
   const canEditMenu = canEditWorkspaceMenu(currentUser) && typeof onSaveNavigation === 'function';
   const openMenuEditor = () => {
     if (canEditMenu && !navigationLoading) setMenuEditor({ groups: normalizeWorkspaceMenuGroups(navigationGroups), version: navigationVersion });
@@ -487,15 +484,6 @@ useEffect(() => {
           </div>
         )}
 
-        {canClearTransactions && resetTarget && companyIds?.get(resetTarget.name) === resetTarget.id && (
-          <ClearTransactionsDialog
-            key={resetTarget.id}
-            company={resetTarget}
-            apiBaseUrl={API_BASE_URL}
-            onClose={() => setResetTarget(null)}
-          />
-        )}
-
         {showAddModal && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
@@ -549,7 +537,6 @@ useEffect(() => {
               </div>
             ) : available.map((company: string) => {
               const theme = getCompanyTheme(company);
-              const companyId = companyIds?.get(company);
               
               return (
                 <div key={company} className="relative group/card">
@@ -564,17 +551,6 @@ useEffect(() => {
                       </svg>
                     </div>
                   </button>
-                  {canClearTransactions && typeof companyId === 'string' && companyId && (
-                    <button
-                      type="button"
-                      disabled={!!deletingCompany}
-                      onClick={() => setResetTarget({ name: company, id: companyId })}
-                      className="absolute bottom-8 right-8 rounded-lg px-2.5 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50"
-                      aria-label={`Clear transactions for ${company}`}
-                    >
-                      Clear transactions
-                    </button>
-                  )}
                   
                   {hasUsers && (
                     <button 

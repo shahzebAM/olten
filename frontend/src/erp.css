@@ -43,6 +43,8 @@
   .erp-breadcrumb strong { font-weight: 600; color: #393a3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .erp-breadcrumb > button:hover, .erp-topbar-actions button:hover { color: var(--erp-green); text-decoration: underline; }
   .erp-topbar-actions { display: flex; align-items: center; gap: 16px; color: #6b6c72; font-size: 11px; white-space: nowrap; }
+  .erp-topbar-actions .erp-clear-transactions { color: #a32133; font-weight: 600; }
+  .erp-topbar-actions .erp-clear-transactions:hover { color: #881629; }
   .erp-user-avatar { display: grid; place-content: center; width: 30px; height: 30px; border: 1px solid #d4d7dc; border-radius: 50%; color: #218409; background: #eef7e8; font-size: 10px; font-weight: 700; }
   .erp-content { min-width: 0; outline: none; container-type: inline-size; }
   .erp-content > div { min-height: calc(100vh - var(--erp-topbar-height)); }
@@ -149,7 +151,7 @@
     .erp-mobile-menu svg { width: 20px; height: 20px; }
     .erp-breadcrumb { gap: 9px; }
     .erp-topbar-actions { gap: 10px; }
-    .erp-topbar-actions > button:first-child, .erp-breadcrumb > button:not(.erp-mobile-menu), .erp-breadcrumb > span { display: none; }
+    .erp-topbar-actions:not(.erp-topbar-actions-admin) .erp-switch-company, .erp-topbar-actions-admin .erp-user-avatar, .erp-breadcrumb > button:not(.erp-mobile-menu), .erp-breadcrumb > span { display: none; }
     .erp-content > .erp-workspace-home { padding: 22px 16px; }
     .erp-module-toolbar { align-items: flex-start; flex-direction: column; gap: 13px; }
     .erp-module-search { width: 100%; }

@@ -6,6 +6,7 @@ type Props = {
   company: { id: string; name: string };
   apiBaseUrl: string;
   onClose: () => void;
+  onCleared: () => void;
 };
 
 type Preview =
@@ -32,7 +33,7 @@ const unknownOutcome = 'The result could not be confirmed. Close this window and
 const passwordClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 focus:border-slate-700 focus:outline-2 focus:outline-slate-700';
 const closeClass = 'rounded-lg border border-slate-300 px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 
-export default function ClearTransactionsDialog({ company, apiBaseUrl, onClose }: Props) {
+export default function ClearTransactionsDialog({ company, apiBaseUrl, onClose, onCleared }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const executingRef = useRef(false);
   const mountedRef = useRef(false);
@@ -153,6 +154,7 @@ export default function ClearTransactionsDialog({ company, apiBaseUrl, onClose }
           throw new Error('Invalid reset result');
         }
         setPreview({ status: 'done', resetId: result.resetId });
+        onCleared();
       }
     } catch {
       if (mountedRef.current) setPreview({ status: 'unavailable', message: unknownOutcome, retry: false });

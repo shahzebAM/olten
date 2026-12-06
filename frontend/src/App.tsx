@@ -356,6 +356,7 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
   };
 
   const isCurrentUserSuperAdmin = currentUser?.role === 'Super Admin';
+  const resetCompanyId = isCurrentUserSuperAdmin ? companies.find(company => company.name === selectedCompany)?.id : null;
   const canApproveFulfillment = ['Super Admin', 'Admin'].includes(currentUser?.role) || currentUser?.modules?.warehouse_approve === true;
   const hasUsers = isCurrentUserSuperAdmin;
 
@@ -454,7 +455,7 @@ const [activeModule, setActiveModule] = useState<'none' | 'payroll' | 'ai_docs' 
   if (!selectedCompany && activeModule !== 'users') return (
     <CompanyModule
       isGateway={false} allowedCompanies={allowedCompanies} hasUsers={hasUsers}
-      companiesList={companiesList} companyIds={new Map(companies.map(({ name, id }) => [name, id]))}
+      companiesList={companiesList}
       onAddCompany={handleAddCompany} onRemoveCompany={handleRemoveCompany}
       onSelectCompany={setSelectedCompany} onManageUsers={() => setActiveModule('users')} onLogout={handleLogout}
       loginUsername={loginUsername} currentUser={currentUser} API_BASE_URL={API_BASE_URL}
@@ -511,6 +512,7 @@ if (activeModule === 'qr_system') return <ProductQRModule selectedCompany={selec
     {isAuthenticated && selectedCompany && activeModule !== 'payroll' ? (
       <ErpShell company={selectedCompany} title={workspaceTitle(activeModule)} username={loginUsername} standalone={activeModule === 'ai_docs'}
         navigation={renderGateway(true)} onWorkspace={returnToWorkspace}
+        transactionReset={resetCompanyId ? { companyId: resetCompanyId, apiBaseUrl: API_BASE_URL } : undefined}
         onChangeCompany={changeWorkspaceCompany} onLogout={handleLogout}>
         {renderModule()}
       </ErpShell>
