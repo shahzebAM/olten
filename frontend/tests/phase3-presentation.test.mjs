@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement, Fragment } from 'react';
+import * as exchangeRate from '../src/lib/exchangeRate.ts';
 
 const require = createRequire(import.meta.url);
 const source = (name) => readFileSync(new URL(`../src/modules/phase3/${name}`, import.meta.url), 'utf8');
@@ -254,6 +255,7 @@ function financePresentation({ canWrite, tab = 'documents', invoice, bills = [] 
       }),
     },
     '../../lib/phase3Access': { hasPhase3Access: (_user, _company, scope, write) => scope === 'finance' && (!write || canWrite) },
+    '../../lib/exchangeRate': exchangeRate,
   }).default;
   return renderToStaticMarkup(createElement(FinanceWorkspace, { api: 'http://test', company: 'Test' }));
 }

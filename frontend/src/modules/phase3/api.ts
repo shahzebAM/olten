@@ -19,6 +19,9 @@ export type FinanceDocument = {
   dueDate: string;
   total: string;
   outstanding?: string;
+  currency?: string;
+  exchangeRate?: string;
+  foreignOutstanding?: string | null;
   relatedDocumentId?: string;
   data?: JsonRow;
 };

@@ -5,6 +5,7 @@ import {
   Headers,
   Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import {
   type Phase3Request,
 } from './phase3-auth.guard';
 import { InsightsService } from './insights.service';
+import type { CurrencyReportQuery } from './currency.reports';
 
 @Controller('phase3')
 @UseGuards(Phase3AuthGuard)
@@ -36,8 +38,9 @@ export class InsightsController {
     @Headers('x-company') company: string,
     @Req() request: Phase3Request,
     @Param('id') id: string,
+    @Query() query: CurrencyReportQuery = {},
   ) {
-    return this.service.report(company, request.user, id);
+    return this.service.report(company, request.user, id, query);
   }
 
   @Get('service')

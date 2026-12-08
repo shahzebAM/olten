@@ -8,10 +8,11 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../src/modules/phase3/InsightsWorkspace.tsx', import.meta.url), 'utf8');
 
-function reportHarness(data) {
+function reportHarness(data, filters) {
   const effects = [];
   const writes = [];
   const converted = [];
+  const requests = [];
   const ref = { current: null };
   class Element {
     isConnected = true;
@@ -23,18 +24,18 @@ function reportHarness(data) {
   const dialog = { open: false, opens: 0, closes: 0, showModal() { this.opens++; this.open = true; }, close() { this.closes++; this.open = false; }, getBoundingClientRect() { return { left: 20, right: 620, top: 30, bottom: 530 }; } };
   ref.current = dialog;
   const dependencies = {
-    react: { useRef: () => ref, useEffect: effect => effects.push(effect), useState: value => [typeof value === 'function' ? value() : value, () => {}] },
+    react: { useRef: () => ref, useEffect: effect => effects.push(effect), useState: value => [filters ?? (typeof value === 'function' ? value() : value), () => {}] },
     xlsx: { utils: { book_new: () => ({}), book_append_sheet() {}, json_to_sheet: (rows, options) => { converted.push({ rows, options }); return {}; } }, writeFile: (book, filename, options) => writes.push({ book, filename, options }) },
     './FinancialReports': { default: () => null },
     '../../lib/phase3Access': {},
     './shared': { Panel: () => null, Notice: () => null, DataTable: () => null },
-    './api': { secondary: 'secondary', usePhase3Data: () => ({ data, loading: !data }) },
+    './api': { secondary: 'secondary', usePhase3Data: (api, company, path) => { requests.push({ api, company, path }); return { data, loading: !data }; } },
   };
   const exports = {};
   // Export the real internal functions only inside this isolated test module.
   const code = ts.transpileModule(`${source}\nexport { ReportDialog, ReportViewer };`, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  runInNewContext(code, { exports, require: name => Object.hasOwn(dependencies, name) ? dependencies[name] : require(name), document, HTMLElement: Element, Date });
-  return { ...exports, effects, writes, converted, document, dialog, opener };
+  runInNewContext(code, { exports, require: name => Object.hasOwn(dependencies, name) ? dependencies[name] : require(name), document, HTMLElement: Element, Date, URLSearchParams });
+  return { ...exports, effects, writes, converted, requests, document, dialog, opener };
 }
 
 test('management report popup opens natively and restores scrolling and focus on cleanup', () => {
@@ -97,4 +98,26 @@ test('report export controls stay disabled until backend results are available',
     button.props.onClick();
   }
   assert.equal(h.writes.length, 0);
+});
+
+test('FX exports use the applied currency and rate filter and include both currencies without losing precision', () => {
+  const filters = { currency: 'USD', rate: '57.250001', from: '2026-12-01' };
+  const report = {
+    id: 'supplier-payment-currency', title: 'Supplier payments', filters,
+    columns: ['supplier', 'currency', 'originalAmount', 'phpPerUnit', 'phpTotal', 'phpFxLossGain'],
+    rows: [{ supplier: '=SUM(A1)', currency: 'USD', originalAmount: '12345678901234.56', phpPerUnit: '57.250001', phpTotal: '5800.00', phpFxLossGain: '-50.00' }],
+    generatedAt: '2026-12-09T00:00:00Z',
+  };
+  const h = reportHarness(report, filters);
+  const panel = h.ReportViewer({ api: '/api', company: 'Company A', reportId: report.id });
+  assert.equal(h.requests[0].path, '/reports/supplier-payment-currency?currency=USD&rate=57.250001&from=2026-12-01');
+  for (const button of panel.props.actions.props.children) { assert.equal(button.props.disabled, false); button.props.onClick(); }
+  assert.equal(h.converted[0].rows[0]['Realized FX (PHP loss + / gain −)'], '-50.00');
+  assert.equal(h.converted[1].rows[0]['Original amount'], '12345678901234.56');
+  assert.equal(h.converted[1].rows[0]['Rate used (PHP per unit)'], 57.250001);
+  assert.equal(h.converted[1].rows[0]['PHP amount'], 5800);
+  assert.equal(h.converted[1].rows[0].supplier, "'=SUM(A1)");
+  const pending = reportHarness(report, { ...filters, currency: 'EUR' });
+  const pendingPanel = pending.ReportViewer({ api: '/api', company: 'Company A', reportId: report.id });
+  assert.ok(pendingPanel.props.actions.props.children.every(button => button.props.disabled));
 });

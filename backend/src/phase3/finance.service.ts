@@ -45,6 +45,13 @@ import {
   averageCostReceipts,
   verifiedBillAverageCosts,
 } from './inventory-average-cost';
+import {
+  carryingAmountForAllocation,
+  originalSupplierBillTotal,
+  realizedExchangeLine,
+  supplierBillForeignOutstanding,
+  SUPPLIER_PAYMENT_CURRENCIES,
+} from './finance-payment-currency';
 
 const balanceInclude = {
   memos: true,
@@ -824,6 +831,8 @@ export class FinanceService implements OnModuleDestroy {
       throw new BadRequestException('Due date cannot precede the bill date.');
     const rawItems = v.rows(input.items);
     const calculated = billCalculation(rawItems, rate);
+    const foreignTotal =
+      currency === 'PHP' ? null : originalSupplierBillTotal(calculated.items);
     const items = calculated.items.map((item, index) => {
       const link = rawItems[index].averageCost;
       return link === undefined
@@ -895,7 +904,9 @@ export class FinanceService implements OnModuleDestroy {
             items,
             invoiceReference,
             importExpenseId: importExpenseId ?? null,
-            settlementCurrency: 'PHP',
+            settlementCurrency:
+              currency === 'USD' || currency === 'EUR' ? currency : 'PHP',
+            ...(foreignTotal && { foreignTotal: foreignTotal.toFixed(2) }),
           }),
           createdBy: actor.username,
         },
@@ -1432,8 +1443,14 @@ export class FinanceService implements OnModuleDestroy {
     direction: string,
     partyId: string,
     allocations: { documentId: string; amount: Prisma.Decimal }[],
+    paymentCurrency = 'PHP',
   ) {
-    const documents: FinanceDocument[] = [];
+    const validated: {
+      document: FinanceDocument;
+      documentId: string;
+      amount: Prisma.Decimal;
+      foreignAmount?: Prisma.Decimal;
+    }[] = [];
     for (const line of allocations) {
       const document = await this.lockDocument(tx, company, line.documentId);
       if (
@@ -1445,13 +1462,22 @@ export class FinanceService implements OnModuleDestroy {
         throw new BadRequestException(
           'Allocations must reference posted documents for the same party, direction, and workspace.',
         );
-      if (line.amount.gt(outstanding(document).outstanding))
+      const amount =
+        paymentCurrency === 'PHP'
+          ? line.amount
+          : carryingAmountForAllocation(document, paymentCurrency, line.amount);
+      if (amount.gt(outstanding(document).outstanding))
         throw new BadRequestException(
           `${document.number}: allocation exceeds the outstanding balance.`,
         );
-      documents.push(document);
+      validated.push({
+        document,
+        documentId: line.documentId,
+        amount,
+        ...(paymentCurrency === 'PHP' ? {} : { foreignAmount: line.amount }),
+      });
     }
-    return documents;
+    return validated;
   }
 
   async createPayment(company: string, actor: Actor, body: unknown) {
@@ -1459,7 +1485,27 @@ export class FinanceService implements OnModuleDestroy {
     const input = v.object(body);
     const direction = this.direction(actor, input.direction);
     const partyId = id(input.partyId, 'Customer or supplier');
-    const amount = money(input.amount, 'Payment amount');
+    const currency = v.choice(
+      input.currency ?? 'PHP',
+      SUPPLIER_PAYMENT_CURRENCIES,
+      'payment currency',
+    );
+    if (direction !== 'AP' && currency !== 'PHP')
+      throw new BadRequestException(
+        'Foreign currency is supported for supplier payments.',
+      );
+    const rate = exchangeRate(
+      currency,
+      input.exchangeRate ?? (currency === 'PHP' ? '1' : undefined),
+    );
+    const tenderAmount = money(input.amount, 'Payment amount');
+    const amount =
+      currency === 'PHP'
+        ? tenderAmount
+        : money(
+            roundMoney(tenderAmount.mul(rate)).toFixed(2),
+            'Payment in PHP',
+          );
     const paidAt = requiredDate(input.paidAt, 'Payment date');
     const method = id(input.method, 'Payment method');
     const reference = id(input.reference, 'Payment reference');
@@ -1473,7 +1519,7 @@ export class FinanceService implements OnModuleDestroy {
     );
     if (
       amount.lte(0) ||
-      !sum(allocations.map((line) => line.amount)).eq(amount)
+      !sum(allocations.map((line) => line.amount)).eq(tenderAmount)
     )
       throw new BadRequestException(
         'Payment allocations must exactly equal the positive payment amount.',
@@ -1499,11 +1545,22 @@ export class FinanceService implements OnModuleDestroy {
           existing.direction !== direction ||
           existing.partyId !== partyId ||
           !existing.amount.eq(amount) ||
+          (existing.currency ?? 'PHP') !== currency ||
+          !(existing.exchangeRate ?? new Prisma.Decimal(1)).eq(rate) ||
+          (currency !== 'PHP' && !existing.foreignAmount?.eq(tenderAmount)) ||
           existing.paidAt.getTime() !== paidAt.getTime() ||
           existing.method !== method ||
           existing.reference !== reference ||
           (existing.paymentRequests[0]?.id ?? undefined) !== paymentRequestId ||
-          signature(existing.allocations) !== signature(allocations)
+          signature(
+            existing.allocations.map((line) => ({
+              documentId: line.documentId,
+              amount:
+                currency === 'PHP'
+                  ? line.amount
+                  : (line.foreignAmount ?? new Prisma.Decimal(0)),
+            })),
+          ) !== signature(allocations)
         )
           throw new ConflictException(
             'This submission key was already used for different payment details.',
@@ -1524,17 +1581,19 @@ export class FinanceService implements OnModuleDestroy {
         throw new NotFoundException(
           'Payment party not found in this workspace.',
         );
-      const documents = await this.validateAllocations(
+      const validated = await this.validateAllocations(
         tx,
         company,
         direction,
         partyId,
         allocations,
+        currency,
       );
+      const carryingTotal = sum(validated.map((line) => line.amount));
+      const realizedDifference = amount.minus(carryingTotal);
       const accounts = await postingAccounts(tx, company);
       const controls = new Map<string, Prisma.Decimal>();
-      for (const line of allocations) {
-        const document = documents.find((row) => row.id === line.documentId)!;
+      for (const { document, amount: carrying } of validated) {
         const { accounts: original } = await sourcePostingAccounts(
           tx,
           company,
@@ -1544,7 +1603,7 @@ export class FinanceService implements OnModuleDestroy {
         const code = original[direction === 'AR' ? '1300' : '2100'];
         controls.set(
           code,
-          (controls.get(code) ?? new Prisma.Decimal(0)).add(line.amount),
+          (controls.get(code) ?? new Prisma.Decimal(0)).add(carrying),
         );
       }
       if (paymentRequestId) {
@@ -1557,7 +1616,7 @@ export class FinanceService implements OnModuleDestroy {
           request.status !== 'APPROVED' ||
           request.supplierId !== partyId ||
           direction !== 'AP' ||
-          !request.amount.eq(amount)
+          !request.amount.eq(carryingTotal)
         )
           throw new BadRequestException(
             'Payment must match an approved, unpaid supplier request.',
@@ -1568,10 +1627,7 @@ export class FinanceService implements OnModuleDestroy {
             requested.map((line) => [line.documentId, line.amount.toFixed(2)]),
           ) !==
           JSON.stringify(
-            allocations.map((line) => [
-              line.documentId,
-              line.amount.toFixed(2),
-            ]),
+            validated.map((line) => [line.documentId, line.amount.toFixed(2)]),
           )
         )
           throw new BadRequestException(
@@ -1589,15 +1645,19 @@ export class FinanceService implements OnModuleDestroy {
           direction,
           partyId,
           amount,
+          currency,
+          exchangeRate: rate,
+          ...(currency !== 'PHP' && { foreignAmount: tenderAmount }),
           paidAt,
           method,
           reference,
           idempotencyKey,
           createdBy: actor.username,
           allocations: {
-            create: allocations.map((line) => ({
+            create: validated.map((line) => ({
               documentId: line.documentId,
               amount: line.amount,
+              foreignAmount: line.foreignAmount,
             })),
           },
         },
@@ -1613,6 +1673,12 @@ export class FinanceService implements OnModuleDestroy {
         debit: direction === 'AP' ? value.toFixed(2) : '0.00',
         credit: direction === 'AR' ? value.toFixed(2) : '0.00',
       }));
+      const exchangeLines = await realizedExchangeLine(
+        tx,
+        company,
+        actor,
+        realizedDifference,
+      );
       await postJournal(tx, company, actor, {
         sourceKey: `PAY:${payment.id}`,
         sourceType:
@@ -1623,7 +1689,7 @@ export class FinanceService implements OnModuleDestroy {
         lines:
           direction === 'AR'
             ? [bankLine, ...controlLines]
-            : [...controlLines, bankLine],
+            : [...controlLines, bankLine, ...exchangeLines],
       });
       if (paymentRequestId)
         await tx.paymentRequest.update({
@@ -1641,10 +1707,20 @@ export class FinanceService implements OnModuleDestroy {
           direction,
           partyId,
           amount: amount.toFixed(2),
+          ...(currency !== 'PHP' && {
+            currency,
+            exchangeRate: rate.toString(),
+            foreignAmount: tenderAmount.toFixed(2),
+            carryingAmount: carryingTotal.toFixed(2),
+            realizedDifference: realizedDifference.toFixed(2),
+          }),
           paymentRequestId,
-          allocations: allocations.map((line) => ({
+          allocations: validated.map((line) => ({
             documentId: line.documentId,
             amount: line.amount.toFixed(2),
+            ...(line.foreignAmount && {
+              foreignAmount: line.foreignAmount.toFixed(2),
+            }),
           })),
         }),
       );
@@ -1830,6 +1906,12 @@ export class FinanceService implements OnModuleDestroy {
             direction,
             partyId: document.partyId,
             dueDate: document.dueDate,
+            ...(direction === 'AP' && {
+              currency: document.currency,
+              exchangeRate: document.exchangeRate?.toString(),
+              foreignOutstanding:
+                supplierBillForeignOutstanding(document)?.toFixed(2) ?? null,
+            }),
             total: document.total.toFixed(2),
             adjustments: balance.adjustments.toFixed(2),
             paid: balance.paid.toFixed(2),

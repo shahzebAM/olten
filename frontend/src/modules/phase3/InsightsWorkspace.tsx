@@ -19,6 +19,24 @@ import {
 } from "./api";
 import type { JsonRow } from "./api";
 
+type CurrencyFilters = {
+  currency?: string;
+  rate?: string;
+  from?: string;
+  to?: string;
+};
+const currencyReports = new Set([
+  "purchase-order-currency",
+  "shipment-currency",
+  "supplier-payment-currency",
+]);
+const currencyColumnLabels: Record<string, string> = {
+  originalAmount: "Original amount",
+  phpPerUnit: "Rate used (PHP per unit)",
+  phpTotal: "PHP amount",
+  phpFxLossGain: "Realized FX (PHP loss + / gain −)",
+};
+
 type Report = {
   id: string;
   title: string;
@@ -27,6 +45,7 @@ type Report = {
   generatedAt: string;
   truncated?: boolean;
   note?: string;
+  filters?: CurrencyFilters;
 };
 type Executive = {
   alerts: {
@@ -61,12 +80,23 @@ function ReportViewer({
   company: string;
   reportId: string;
 }) {
+  const foreignCurrency = currencyReports.has(reportId);
+  const [filters, setFilters] = useState<CurrencyFilters>({});
+  const filterEntries = Object.entries(filters).filter(([, value]) => !!value);
+  const query = new URLSearchParams(filterEntries).toString();
   const state = usePhase3Data<Report>(
     api,
     company,
-    `/reports/${encodeURIComponent(reportId)}`,
+    `/reports/${encodeURIComponent(reportId)}${query ? `?${query}` : ""}`,
   );
-  const data = state.data;
+  const currentFilters = state.data?.filters;
+  const matchesFilters = currentFilters &&
+    (["currency", "rate", "from", "to"] as const).every(
+      (key) => (currentFilters[key] || "") === (filters[key] || ""),
+    );
+  const data = !foreignCurrency || matchesFilters ? state.data : null;
+  const label = (column: string) =>
+    foreignCurrency ? currencyColumnLabels[column] ?? column : column;
   const exportReport = (format: "csv" | "xlsx") => {
     if (!data) return;
     const rows = data.rows.map((row) =>
@@ -77,8 +107,19 @@ function ReportViewer({
             typeof value === "object" && value !== null
               ? JSON.stringify(value)
               : (value ?? "");
+          if (
+            foreignCurrency &&
+            Object.hasOwn(currencyColumnLabels, column) &&
+            typeof text === "string" && /^-?\d+(?:\.\d+)?$/.test(text)
+          ) {
+            const digits = text.replace(/[-.]/g, "").replace(/^0+|0+$/g, "");
+            return [
+              label(column),
+              format === "xlsx" && digits.length <= 15 ? Number(text) : text,
+            ];
+          }
           return [
-            column,
+            label(column),
             typeof text === "string" && /^[=+@\-\t\r]/.test(text)
               ? `'${text}`
               : text,
@@ -89,7 +130,7 @@ function ReportViewer({
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
       workbook,
-      XLSX.utils.json_to_sheet(rows, { header: data.columns }),
+      XLSX.utils.json_to_sheet(rows, { header: data.columns.map(label) }),
       "Report",
     );
     XLSX.writeFile(
@@ -120,6 +161,52 @@ function ReportViewer({
         </div>
       }
     >
+      {foreignCurrency && (
+        <form
+          className="mb-4 flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            setFilters({
+              currency: formValue(form, "currency").toUpperCase(),
+              rate: formValue(form, "rate"),
+              from: formValue(form, "from"),
+              to: formValue(form, "to"),
+            });
+          }}
+        >
+          <Field label="Currency">
+            <input
+              className={input}
+              name="currency"
+              list="report-currencies"
+              placeholder="All"
+              pattern="[A-Za-z]{3}"
+              maxLength={3}
+            />
+            <datalist id="report-currencies">
+              <option value="PHP" /><option value="USD" /><option value="EUR" />
+            </datalist>
+          </Field>
+          <Field label="Rate used (PHP per unit)">
+            <input
+              className={input}
+              name="rate"
+              inputMode="decimal"
+              pattern={"[0-9]{1,12}(\\.[0-9]{1,6})?"}
+              placeholder="Any rate"
+              maxLength={19}
+            />
+          </Field>
+          <Field label="From">
+            <input className={input} type="date" name="from" />
+          </Field>
+          <Field label="To">
+            <input className={input} type="date" name="to" />
+          </Field>
+          <button type="submit" className={secondary}>Apply filters</button>
+        </form>
+      )}
       <Notice {...state} />
       {data && (
         <>
@@ -128,10 +215,14 @@ function ReportViewer({
             {data.rows.length} rows · Company and role filtered
           </p>
           <DataTable
-            rows={data.rows}
-            columns={data.columns.filter(
-              (column) => !/(^id$|Id$|_id$)/.test(column),
-            )}
+            rows={foreignCurrency
+              ? data.rows.map((row) => Object.fromEntries(
+                data.columns.map((column) => [label(column), row[column]]),
+              ))
+              : data.rows}
+            columns={data.columns
+              .filter((column) => !/(^id$|Id$|_id$)/.test(column))
+              .map(label)}
           />
           {data.note && (
             <p className="mt-3 text-xs text-slate-500">{data.note}</p>

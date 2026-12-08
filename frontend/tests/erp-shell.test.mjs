@@ -9,7 +9,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const require = createRequire(import.meta.url);
 
-// Undo only the reviewed inventory additions so the original schema remains protected.
+// Undo only the reviewed additions so the original schema remains protected.
 // Keep the original payroll/whole-schema hashes and their approval chain intact.
 function withoutApprovedInventorySchema(content) {
   const approval = JSON.parse(readFileSync(new URL('./fixtures/wilcare-nonpayroll-schema-20261127.json', import.meta.url), 'utf8'));
@@ -22,6 +22,19 @@ function withoutApprovedInventorySchema(content) {
   const fieldsByModel = {
     ...approval.addedFieldLines,
     Product: [...approval.addedFieldLines.Product, ...hierarchy.addedFieldLines],
+    ShipmentLine: [
+      '  currency String?',
+      '  exchangeRate Decimal? @db.Decimal(18, 6)',
+      '  foreignUnitCost Decimal? @db.Decimal(18, 6)',
+      '  foreignAmount Decimal? @db.Decimal(18, 6)',
+      '  phpAmount Decimal? @db.Decimal(18, 2)',
+    ],
+    FinancePayment: [
+      '  currency String @default("PHP")',
+      '  exchangeRate Decimal @default(1) @db.Decimal(18, 6)',
+      '  foreignAmount Decimal? @db.Decimal(18, 2)',
+    ],
+    FinanceAllocation: ['  foreignAmount Decimal? @db.Decimal(18, 2)'],
   };
   let schema = content;
   for (const [model, fields] of Object.entries(fieldsByModel)) {

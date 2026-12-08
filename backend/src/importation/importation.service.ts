@@ -10,6 +10,11 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import type { SessionAdmin } from '../auth/auth-session.service';
 import { numberedDocumentTransaction } from '../sales/document-numbering';
 import * as v from './importation.validation';
+import {
+  purchaseOrderCurrencySource,
+  purchaseOrderItemCurrency,
+  shipmentCurrency,
+} from './shipment-currency';
 
 const requisitionInclude = {
   items: { include: { product: true } },
@@ -134,7 +139,10 @@ export class ImportationService implements OnModuleDestroy {
       }),
       this.prisma.purchaseOrder.findMany({
         where: { company, status: { not: 'Cancelled' } },
-        include: { items: { include: { shipmentLines: true } } },
+        include: {
+          ...purchaseOrderCurrencySource,
+          items: { include: { shipmentLines: true } },
+        },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -148,7 +156,16 @@ export class ImportationService implements OnModuleDestroy {
       receipts,
       products,
       suppliers,
-      purchaseOrders,
+      purchaseOrders: purchaseOrders.map((order) => {
+        const { requisition, ...record } = order;
+        return {
+          ...record,
+          items: order.items.map((item) => ({
+            ...item,
+            ...purchaseOrderItemCurrency({ company, requisition }, item),
+          })),
+        };
+      }),
     };
   }
 
@@ -553,6 +570,9 @@ export class ImportationService implements OnModuleDestroy {
         100,
       )!,
       shippedQty: v.integer(item.shippedQty, 'Shipped quantity', 1),
+      currency: item.currency,
+      exchangeRate: item.exchangeRate,
+      foreignUnitCost: item.foreignUnitCost,
     }));
     v.unique(items.map((item) => item.purchaseOrderItemId));
     return this.transaction(async (tx) => {
@@ -564,10 +584,15 @@ export class ImportationService implements OnModuleDestroy {
         throw new BadRequestException(
           'Select an open import file in this workspace.',
         );
+      const lines: Prisma.ShipmentLineUncheckedCreateWithoutShipmentInput[] =
+        [];
       for (const item of items) {
         const poItem = await tx.purchaseOrderItem.findFirst({
           where: { id: item.purchaseOrderItemId, po: { company } },
-          include: { po: true, shipmentLines: true },
+          include: {
+            po: { include: purchaseOrderCurrencySource },
+            shipmentLines: true,
+          },
         });
         if (
           !poItem ||
@@ -596,6 +621,11 @@ export class ImportationService implements OnModuleDestroy {
           throw new BadRequestException(
             'A selected product is unavailable in this workspace.',
           );
+        lines.push({
+          purchaseOrderItemId: item.purchaseOrderItemId,
+          shippedQty: item.shippedQty,
+          ...shipmentCurrency(poItem.po, poItem, item),
+        });
       }
       return tx.shipment.create({
         data: {
@@ -605,7 +635,7 @@ export class ImportationService implements OnModuleDestroy {
           mode,
           shipmentNumber: await this.number(tx, 'SHP'),
           createdBy: user,
-          items: { create: items },
+          items: { create: lines },
         },
         include: shipmentInclude,
       });

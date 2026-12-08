@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { expireApiSession, getApiAuthHeaders } from '../lib/apiSession';
 import { safeDocumentLink } from '../lib/documentLinks';
+import { pesoEquivalent, purchasingCurrencies } from '../lib/exchangeRate';
 
 type Product = { id: number; name: string; sku: string };
 type Supplier = { id: string; legalName: string };
@@ -11,6 +12,10 @@ type POItem = {
   productName: string;
   sku: string;
   requestedQty: number;
+  unitCost?: number | string;
+  sourceCurrency?: string;
+  sourceExchangeRate?: number | string;
+  sourceForeignUnitCost?: number | string;
   po?: { poNumber: string };
 };
 type PurchaseOrder = {
@@ -62,6 +67,17 @@ type ShipmentLine = {
   shippedQty: number;
   clearedQty: number;
   purchaseOrderItem: POItem;
+  currency?: string | null;
+  exchangeRate?: string | null;
+  foreignAmount?: string | null;
+  phpAmount?: string | null;
+};
+type ShipmentItemDraft = {
+  purchaseOrderItemId: string;
+  shippedQty: number;
+  currency: string;
+  exchangeRate: string;
+  foreignUnitCost: string;
 };
 type Expense = {
   id: string;
@@ -168,8 +184,12 @@ const buttonClass = 'rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-whi
 const secondaryClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-100 disabled:opacity-50';
 const panelClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const date = (value?: string) => (value ? value.slice(0, 10) : '');
-const money = (value: number, currency = 'PHP') =>
+const money = (value: number | string, currency = 'PHP') =>
   `${currency} ${Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function blankShipmentItem(): ShipmentItemDraft {
+  return { purchaseOrderItemId: '', shippedQty: 1, currency: 'PHP', exchangeRate: '1', foreignUnitCost: '' };
+}
 const blankReceipt = (): ReceiptDraft => ({
   receivedQty: 0,
   acceptedQty: 0,
@@ -336,7 +356,7 @@ export default function ImportationModule({
     revisedEta: '',
     notes: '',
   });
-  const [shipmentItems, setShipmentItems] = useState([{ purchaseOrderItemId: '', shippedQty: 1 }]);
+  const [shipmentItems, setShipmentItems] = useState(() => [blankShipmentItem()]);
   const [editingShipment, setEditingShipment] = useState('');
   const [logistics, setLogistics] = useState({
     forwarder: '',
@@ -407,6 +427,31 @@ export default function ImportationModule({
     writeClearance(next);
   }
   const poOptions = data.purchaseOrders.flatMap((po) => po.items.map((item) => ({ ...item, poNumber: po.poNumber })));
+
+  function updateShipmentItem(index: number, update: Partial<ShipmentItemDraft>) {
+    setShipmentItems(previous => previous.map((item, position) => position === index ? { ...item, ...update } : item));
+  }
+
+  function selectShipmentPurchaseItem(index: number, purchaseOrderItemId: string) {
+    const source = poOptions.find(option => option.id === purchaseOrderItemId);
+    const currency = source?.sourceCurrency ?? 'PHP';
+    updateShipmentItem(index, {
+      purchaseOrderItemId,
+      currency,
+      exchangeRate: String(source?.sourceExchangeRate ?? (currency === 'PHP' ? '1' : '')),
+      foreignUnitCost: String(source?.sourceForeignUnitCost ?? source?.unitCost ?? ''),
+    });
+  }
+
+  function changeShipmentCurrency(index: number, currency: string) {
+    const source = poOptions.find(option => option.id === shipmentItems[index].purchaseOrderItemId);
+    const matchesSource = (source?.sourceCurrency ?? 'PHP') === currency;
+    updateShipmentItem(index, {
+      currency,
+      exchangeRate: currency === 'PHP' ? '1' : matchesSource ? String(source?.sourceExchangeRate ?? '') : '',
+      foreignUnitCost: matchesSource ? String(source?.sourceForeignUnitCost ?? source?.unitCost ?? '') : '',
+    });
+  }
 
   const api = useCallback(
     async <T,>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> => {
@@ -2025,7 +2070,7 @@ export default function ImportationModule({
                           },
                           'Shipment created.',
                           'POST',
-                          () => setShipmentItems([{ purchaseOrderItemId: '', shippedQty: 1 }]),
+                          () => setShipmentItems([blankShipmentItem()]),
                         ),
                       )
                     }
@@ -2118,25 +2163,17 @@ export default function ImportationModule({
                         </Field>
                       ))}
                     </div>
-                    {shipmentItems.map((item, index) => (
+                    {shipmentItems.map((item, index) => {
+                      const equivalent = pesoEquivalent(item.foreignUnitCost, item.exchangeRate, item.shippedQty);
+                      const currencies = [...new Set([...purchasingCurrencies, item.currency])];
+                      return (
                       <div key={index} className="space-y-2 rounded-lg bg-slate-50 p-3">
                         <Field label="Purchase order line">
                           <select
                             required
                             className={inputClass}
                             value={item.purchaseOrderItemId}
-                            onChange={(e) =>
-                              setShipmentItems(
-                                shipmentItems.map((line, i) =>
-                                  i === index
-                                    ? {
-                                        ...line,
-                                        purchaseOrderItemId: e.target.value,
-                                      }
-                                    : line,
-                                ),
-                              )
-                            }
+                            onChange={(e) => selectShipmentPurchaseItem(index, e.target.value)}
                           >
                             <option value="">Select PO item</option>
                             {poOptions.map((option) => (
@@ -2146,7 +2183,7 @@ export default function ImportationModule({
                             ))}
                           </select>
                         </Field>
-                        <div className="flex items-end gap-3">
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                           <div className="flex-1">
                             <Field label="Shipped quantity">
                               <input
@@ -2156,21 +2193,24 @@ export default function ImportationModule({
                                 step="1"
                                 className={inputClass}
                                 value={item.shippedQty}
-                                onChange={(e) =>
-                                  setShipmentItems(
-                                    shipmentItems.map((line, i) =>
-                                      i === index
-                                        ? {
-                                            ...line,
-                                            shippedQty: Number(e.target.value),
-                                          }
-                                        : line,
-                                    ),
-                                  )
-                                }
+                                onChange={(e) => updateShipmentItem(index, { shippedQty: Number(e.target.value) })}
                               />
                             </Field>
                           </div>
+                          <Field label="Shipment currency">
+                            <select className={inputClass} value={item.currency} onChange={(e) => changeShipmentCurrency(index, e.target.value)}>
+                              {currencies.map(code => <option key={code}>{code}</option>)}
+                            </select>
+                          </Field>
+                          <Field label={`Unit cost (${item.currency})`}>
+                            <input required type="number" min="0" step="0.000001" className={inputClass} value={item.foreignUnitCost} onChange={(e) => updateShipmentItem(index, { foreignUnitCost: e.target.value })} />
+                          </Field>
+                          <Field label={`Exchange rate (PHP per 1 ${item.currency})`}>
+                            <input required readOnly={item.currency === 'PHP'} type="number" min="0.000001" step="0.000001" className={inputClass} value={item.exchangeRate} onChange={(e) => updateShipmentItem(index, { exchangeRate: e.target.value })} />
+                          </Field>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-700">Peso line value {equivalent === null ? '—' : money(equivalent)}</p>
                           <button
                             type="button"
                             className={secondaryClass}
@@ -2181,7 +2221,7 @@ export default function ImportationModule({
                           </button>
                         </div>
                       </div>
-                    ))}
+                    ); })}
                     <Field label="Notes">
                       <textarea
                         className={inputClass}
@@ -2198,7 +2238,7 @@ export default function ImportationModule({
                       <button
                         type="button"
                         className={secondaryClass}
-                        onClick={() => setShipmentItems([...shipmentItems, { purchaseOrderItemId: '', shippedQty: 1 }])}
+                        onClick={() => setShipmentItems([...shipmentItems, blankShipmentItem()])}
                       >
                         Add PO item
                       </button>
@@ -2271,6 +2311,11 @@ export default function ImportationModule({
                               {item.items.map((line) => (
                                 <p key={line.id} className="mt-1 text-xs">
                                   {line.purchaseOrderItem?.po?.poNumber} · {line.purchaseOrderItem?.productName}: {line.shippedQty} shipped
+                                  {line.phpAmount != null && line.foreignAmount != null && line.currency && (
+                                    <span className="block text-slate-600">
+                                      {line.currency === 'PHP' ? money(line.phpAmount) : `${money(line.foreignAmount, line.currency)} at ${line.exchangeRate} PHP per unit · ${money(line.phpAmount)}`}
+                                    </span>
+                                  )}
                                 </p>
                               ))}
                             </td>

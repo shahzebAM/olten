@@ -361,6 +361,7 @@ describe('Phase 1 procurement and importation service', () => {
     tx.purchaseOrderItem.findFirst.mockResolvedValue({
       requestedQty: 10,
       productId: 1,
+      unitCost: 10.5,
       po: { status: 'Generated' },
       shipmentLines: [{ shippedQty: 7 }],
     });
@@ -375,12 +376,133 @@ describe('Phase 1 procurement and importation service', () => {
         data: containing({
           shipmentNumber: 'SHP-2026-000001',
           items: {
-            create: [{ purchaseOrderItemId: 'po-line', shippedQty: 3 }],
+            create: [
+              {
+                purchaseOrderItemId: 'po-line',
+                shippedQty: 3,
+                currency: 'PHP',
+                exchangeRate: new Prisma.Decimal(1),
+                foreignUnitCost: new Prisma.Decimal('10.5'),
+                foreignAmount: new Prisma.Decimal('31.5'),
+                phpAmount: new Prisma.Decimal('31.5'),
+              },
+            ],
           },
         }),
       }),
     );
   });
+
+  it('preserves independent original currencies and peso rates on consolidated shipment lines', async () => {
+    const { tx, service } = setup();
+    tx.importFile.findFirst.mockResolvedValue({ id: 'imp' });
+    tx.product.findFirst.mockResolvedValue({ id: 1 });
+    const poItem = {
+      requestedQty: 10,
+      productId: 1,
+      unitCost: 575.1,
+      shipmentLines: [],
+    };
+    const po = { status: 'Generated', company: 'Surgicom' };
+    tx.purchaseOrderItem.findFirst
+      .mockResolvedValueOnce({
+        ...poItem,
+        po: {
+          ...po,
+          requisition: {
+            id: 'pr',
+            company: 'Surgicom',
+            selectedQuotation: {
+              requisitionId: 'pr',
+              currency: 'USD',
+              exchangeRate: new Prisma.Decimal('56.8'),
+              items: [
+                {
+                  unitCost: new Prisma.Decimal('10.125'),
+                  requisitionItem: { productId: 1, requisitionId: 'pr' },
+                },
+              ],
+            },
+          },
+        },
+      })
+      .mockResolvedValueOnce({ ...poItem, po });
+    await service.createShipment('Surgicom', 'buyer', {
+      importFileId: 'imp',
+      mode: 'Sea',
+      items: [
+        { purchaseOrderItemId: 'usd-po', shippedQty: 3, exchangeRate: '58.25' },
+        {
+          purchaseOrderItemId: 'eur-po',
+          shippedQty: 2,
+          currency: 'EUR',
+          exchangeRate: '64.385',
+          foreignUnitCost: '12.35',
+        },
+      ],
+    });
+    expect(tx.shipment.create).toHaveBeenCalledWith(
+      containing({
+        data: containing({
+          items: {
+            create: [
+              {
+                purchaseOrderItemId: 'usd-po',
+                shippedQty: 3,
+                currency: 'USD',
+                exchangeRate: new Prisma.Decimal('58.25'),
+                foreignUnitCost: new Prisma.Decimal('10.125'),
+                foreignAmount: new Prisma.Decimal('30.375'),
+                phpAmount: new Prisma.Decimal('1769.34'),
+              },
+              {
+                purchaseOrderItemId: 'eur-po',
+                shippedQty: 2,
+                currency: 'EUR',
+                exchangeRate: new Prisma.Decimal('64.385'),
+                foreignUnitCost: new Prisma.Decimal('12.35'),
+                foreignAmount: new Prisma.Decimal('24.7'),
+                phpAmount: new Prisma.Decimal('1590.31'),
+              },
+            ],
+          },
+        }),
+      }),
+    );
+    expect(tx.purchaseOrder.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ currency: 'EUR', exchangeRate: '62' }, /Shipment unit cost/],
+    [{ currency: 'USD', foreignUnitCost: '20' }, /Exchange rate/],
+    [{ currency: 'PHP', exchangeRate: '60' }, /must be 1/],
+    [
+      { currency: 'USD', exchangeRate: '0', foreignUnitCost: '20' },
+      /Exchange rate/,
+    ],
+  ])(
+    'rejects an incomplete or inconsistent conversion before saving a shipment',
+    async (overrides, message) => {
+      const { tx, service } = setup();
+      tx.importFile.findFirst.mockResolvedValue({ id: 'imp' });
+      tx.product.findFirst.mockResolvedValue({ id: 1 });
+      tx.purchaseOrderItem.findFirst.mockResolvedValue({
+        requestedQty: 10,
+        productId: 1,
+        unitCost: 1250,
+        po: { status: 'Generated', company: 'Surgicom' },
+        shipmentLines: [],
+      });
+      await expect(
+        service.createShipment('Surgicom', 'buyer', {
+          importFileId: 'imp',
+          mode: 'Sea',
+          items: [{ purchaseOrderItemId: 'po', shippedQty: 1, ...overrides }],
+        }),
+      ).rejects.toThrow(message);
+      expect(tx.shipment.create).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects clearance beyond shipped or below quantities already received', async () => {
     const { tx, service } = setup();

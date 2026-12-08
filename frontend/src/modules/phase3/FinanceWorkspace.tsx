@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { ErpUser } from "../../lib/phase3Access";
 import { hasPhase3Access } from "../../lib/phase3Access";
+import { originalCurrencyAmount, pesoEquivalent, purchasingCurrencies } from "../../lib/exchangeRate";
 import { DataTable, Field, Form, Notice, Panel, PartySelect } from "./shared";
 import {
   asObject,
@@ -20,11 +21,15 @@ import type { Balances, FinanceDocument, JsonRow, Party, Product } from "./api";
 type ShipmentLine = {
   id: string;
   shippedQty: number;
+  currency?: string | null;
+  exchangeRate?: string | null;
+  foreignUnitCost?: string | null;
   purchaseOrderItem?: {
     productId: number;
     sku: string;
     productName: string;
     unitPrice?: string;
+    unitCost?: string | number;
   };
 };
 type Shipment = { id: string; shipmentNumber: string; items: ShipmentLine[] };
@@ -127,9 +132,9 @@ function LandedCostForm({
                 (selected?.items || []).map((line) => ({
                   shipmentLineId: line.id,
                   quantity: line.shippedQty,
-                  unitPrice: String(line.purchaseOrderItem?.unitPrice || ""),
-                  currency: "PHP",
-                  exchangeRate: "1",
+                  unitPrice: String(line.foreignUnitCost ?? line.purchaseOrderItem?.unitCost ?? line.purchaseOrderItem?.unitPrice ?? ""),
+                  currency: line.currency ?? "PHP",
+                  exchangeRate: line.exchangeRate ?? "1",
                   weight: "",
                   volume: "",
                 })),
@@ -391,6 +396,8 @@ function BillForm({
   const [lines, setLines] = useState<BillLineDraft[]>([emptyBillLine]);
   const [supplierId, setSupplierId] = useState("");
   const [receiptError, setReceiptError] = useState("");
+  const [billCurrency, setBillCurrency] = useState("PHP");
+  const [billRate, setBillRate] = useState("1");
   const showReceiptLookup =
     !!supplierId && lines.some((line) => line.accountCode === "1200");
   const receiptLookup = usePhase3Data<{
@@ -495,20 +502,32 @@ function BillForm({
           <input
             required
             name="currency"
-            defaultValue="PHP"
+            list="supplier-bill-currencies"
+            value={billCurrency}
+            pattern="[A-Z]{3}"
             maxLength={3}
             className={input}
+            onChange={(event) => {
+              const next = event.target.value.toUpperCase();
+              setBillCurrency(next);
+              setBillRate(next === "PHP" ? "1" : "");
+            }}
           />
+          <datalist id="supplier-bill-currencies">
+            {purchasingCurrencies.map(code => <option key={code} value={code} />)}
+          </datalist>
         </Field>
-        <Field label="PHP exchange rate">
+        <Field label={`Bill exchange rate (PHP per 1 ${billCurrency || "unit"})`}>
           <input
             required
             name="rate"
-            defaultValue="1"
+            value={billRate}
+            readOnly={billCurrency === "PHP"}
             min="0.000001"
             step="0.000001"
             type="number"
             className={input}
+            onChange={(event) => setBillRate(event.target.value)}
           />
         </Field>
         <Field label="Invoice date">
@@ -559,7 +578,7 @@ function BillForm({
                     {
                       description: "Description",
                       quantity: "Quantity",
-                      unitPrice: "Unit price",
+                      unitPrice: `Unit price (${billCurrency || "currency"})`,
                       taxRate: "VAT rate (%)",
                     }[key]
                   }
@@ -779,13 +798,22 @@ function PaymentForm({
   const [partyId, setPartyId] = useState(invoice?.partyId || "");
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [kind, setKind] = useState("payment");
+  const [paymentCurrency, setPaymentCurrency] = useState("PHP");
+  const [paymentRate, setPaymentRate] = useState("1");
+  const [paymentAmount, setPaymentAmount] = useState("");
   const token = useRef(crypto.randomUUID());
+  const currency = direction === "AP" && kind === "payment" ? paymentCurrency : "PHP";
+  const foreign = currency !== "PHP";
+  const amountFor = (record: FinanceDocument) => foreign ? record.foreignOutstanding : record.outstanding;
+  const displayAmount = (value: unknown) => foreign ? originalCurrencyAmount(value, currency) : money(value);
+  const estimatedPHP = foreign ? pesoEquivalent(paymentAmount, paymentRate) : null;
   const eligible = documents.filter(
     (record) =>
       record.partyId === partyId &&
       record.direction === direction &&
       record.status === "POSTED" &&
-      Number(record.outstanding) > 0 &&
+      (!foreign || record.currency === currency) &&
+      Number(amountFor(record)) > 0 &&
       record.kind === (direction === "AR" ? "INVOICE" : "BILL"),
   );
   if (invoice) eligible.sort((a, b) => Number(b.id === invoice.id) - Number(a.id === invoice.id));
@@ -825,6 +853,7 @@ function PaymentForm({
                 reference: formValue(form, "reference"),
                 idempotencyKey: token.current,
                 allocations: allocations(),
+                ...(direction === "AP" ? { currency, exchangeRate: foreign ? paymentRate : "1" } : {}),
                 ...(formValue(form, "requestId")
                   ? { paymentRequestId: formValue(form, "requestId") }
                   : {}),
@@ -840,6 +869,7 @@ function PaymentForm({
         ) {
           token.current = crypto.randomUUID();
           setAmounts({});
+          setPaymentAmount("");
         }
       }}
     >
@@ -851,6 +881,7 @@ function PaymentForm({
             onChange={(value) => {
               setPartyId(value);
               setAmounts({});
+              setPaymentAmount("");
               token.current = crypto.randomUUID();
             }}
           />
@@ -859,11 +890,30 @@ function PaymentForm({
           <Field label="Action">
             <select
               value={kind}
-              onChange={(event) => setKind(event.target.value)}
+              onChange={(event) => {
+                setKind(event.target.value);
+                setAmounts({});
+                setPaymentAmount("");
+                token.current = crypto.randomUUID();
+              }}
               className={input}
             >
               <option value="payment">Record approved payment</option>
               <option value="request">Submit payment request</option>
+            </select>
+          </Field>
+        )}
+        {direction === "AP" && kind === "payment" && (
+          <Field label="Payment currency">
+            <select className={input} value={currency} onChange={(event) => {
+              const next = event.target.value;
+              setPaymentCurrency(next);
+              setPaymentRate(next === "PHP" ? "1" : "");
+              setPaymentAmount("");
+              setAmounts({});
+              token.current = crypto.randomUUID();
+            }}>
+              {purchasingCurrencies.map(code => <option key={code}>{code}</option>)}
             </select>
           </Field>
         )}
@@ -878,13 +928,13 @@ function PaymentForm({
               <span>
                 {record.number} · Due {date(record.dueDate)}
               </span>
-              <span>Outstanding {money(record.outstanding)}</span>
+              <span>Outstanding {displayAmount(amountFor(record))}</span>
               <Field label={`Allocate to ${record.number}`}>
                 <input
                   className={input}
                   type="number"
                   min="0"
-                  max={record.outstanding}
+                  max={amountFor(record) ?? undefined}
                   step="0.01"
                   value={amounts[record.id] || ""}
                   onChange={(event) =>
@@ -900,10 +950,10 @@ function PaymentForm({
         </div>
       ) : (
         <p className="text-sm text-slate-500">
-          {direction === "AR" ? "Select a customer with an outstanding posted invoice." : "Select a supplier with an outstanding posted bill."}
+          {direction === "AR" ? "Select a customer with an outstanding posted invoice." : foreign ? `Select a supplier with a posted ${currency} bill and a confirmed foreign balance.` : "Select a supplier with an outstanding posted bill."}
         </p>
       )}
-      <p className="font-semibold">Allocated total: {money(total)}</p>
+      <p className="font-semibold">Allocated total: {displayAmount(total)}</p>
       {kind === "request" ? (
         <div className={grid}>
           <Field label="Requested payment due">
@@ -915,7 +965,7 @@ function PaymentForm({
         </div>
       ) : (
         <div className={grid}>
-          <Field label="Payment amount (PHP)">
+          <Field label={`Payment amount (${currency})`}>
             <input
               required
               name="amount"
@@ -923,8 +973,16 @@ function PaymentForm({
               min="0.01"
               step="0.01"
               className={input}
+              value={paymentAmount}
+              onChange={(event) => setPaymentAmount(event.target.value)}
             />
           </Field>
+          {foreign && (
+            <Field label={`Payment exchange rate (PHP per 1 ${currency})`}>
+              <input required type="number" min="0.000001" step="0.000001" className={input} value={paymentRate} onChange={(event) => setPaymentRate(event.target.value)} />
+            </Field>
+          )}
+          {estimatedPHP !== null && <p className="self-end rounded-lg bg-slate-50 px-3 py-2 font-semibold">Peso equivalent {money(estimatedPHP)}</p>}
           <Field label="Payment date">
             <input
               required
@@ -1407,8 +1465,13 @@ export default function FinanceWorkspace({
                   party: partyNames.get(record.partyId),
                   due: date(record.dueDate),
                   balance: money(record.outstanding),
+                  ...(direction === "AP" ? {
+                    "foreign balance": record.foreignOutstanding != null && record.currency && record.currency !== "PHP"
+                      ? originalCurrencyAmount(record.foreignOutstanding, record.currency) : "—",
+                    "bill rate": record.currency && record.currency !== "PHP" ? record.exchangeRate ?? "—" : "—",
+                  } : {}),
                 }))}
-                columns={["number", "party", "due", "balance"]}
+                columns={["number", "party", "due", "balance", ...(direction === "AP" ? ["foreign balance", "bill rate"] : [])]}
                 searchLabel="Search outstanding documents"
                 actions={write && direction === "AR" ? (row) => (
                   row.direction === "AR" && Number(row.outstanding) > 0 ? (
@@ -1488,11 +1551,16 @@ export default function FinanceWorkspace({
                 ...record,
                 party: partyNames.get(String(record.partyId)),
                 paid: money(record.amount),
+                "original amount": record.foreignAmount == null || !record.currency || record.currency === "PHP"
+                  ? "—" : originalCurrencyAmount(record.foreignAmount, String(record.currency)),
+                "payment rate": record.currency && record.currency !== "PHP" ? record.exchangeRate ?? "—" : "—",
               }))}
               columns={[
                 "number",
                 "direction",
                 "party",
+                "original amount",
+                "payment rate",
                 "paid",
                 "paidAt",
                 "method",

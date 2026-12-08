@@ -731,6 +731,11 @@ model ShipmentLine {
   purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id])
   shippedQty Int
   clearedQty Int @default(0)
+  currency String?
+  exchangeRate Decimal? @db.Decimal(18, 6)
+  foreignUnitCost Decimal? @db.Decimal(18, 6)
+  foreignAmount Decimal? @db.Decimal(18, 6)
+  phpAmount Decimal? @db.Decimal(18, 2)
   receipts GoodsReceiptLine[]
   @@unique([shipmentId, purchaseOrderItemId])
   @@index([purchaseOrderItemId])
@@ -1151,6 +1156,9 @@ model FinancePayment {
   direction String
   partyId String
   amount Decimal @db.Decimal(18, 2)
+  currency String @default("PHP")
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  foreignAmount Decimal? @db.Decimal(18, 2)
   paidAt DateTime
   method String
   reference String
@@ -1174,6 +1182,7 @@ model FinanceAllocation {
   direction String
   partyId String
   amount Decimal @db.Decimal(18, 2)
+  foreignAmount Decimal? @db.Decimal(18, 2)
   payment FinancePayment @relation(fields: [paymentId, company, direction, partyId], references: [id, company, direction, partyId], onDelete: Restrict, onUpdate: Restrict)
   document FinanceDocument @relation(fields: [documentId, company, direction, partyId], references: [id, company, direction, partyId], onDelete: Restrict, onUpdate: Restrict)
   @@unique([paymentId, documentId])

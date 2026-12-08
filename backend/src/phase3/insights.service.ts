@@ -25,6 +25,8 @@ import {
   type Tx,
 } from './phase3.shared';
 import { FinanceService } from './finance.service';
+import { currencyReport, isCurrencyReport } from './currency.reports';
+import type { CurrencyReportQuery } from './currency.reports';
 
 const LIMIT = 1000;
 const DAY = 86_400_000;
@@ -56,6 +58,24 @@ const reportDefinitions = [
     title: 'Shipment performance',
     scope: 'importation',
     roles: [...leaders, 'Purchasing', 'Importation'],
+  },
+  {
+    id: 'purchase-order-currency',
+    title: 'Purchase orders by currency',
+    scope: 'landed',
+    roles: [...leaders, 'Finance', 'Purchasing', 'Importation'],
+  },
+  {
+    id: 'shipment-currency',
+    title: 'Shipments by currency',
+    scope: 'landed',
+    roles: [...leaders, 'Finance', 'Purchasing', 'Importation'],
+  },
+  {
+    id: 'supplier-payment-currency',
+    title: 'Supplier payments by currency',
+    scope: 'finance',
+    roles: [...leaders, 'Finance'],
   },
   {
     id: 'landed-cost',
@@ -116,6 +136,7 @@ export interface ManagementReport {
   truncated: boolean;
   limit: number;
   note?: string;
+  filters?: CurrencyReportQuery;
 }
 
 export function addCalendarMonths(value: Date, months: number): Date {
@@ -676,6 +697,7 @@ export class InsightsService implements OnModuleDestroy {
     company: string,
     actor: Actor,
     id: string,
+    query: CurrencyReportQuery = {},
   ): Promise<ManagementReport> {
     const definition = this.allowedReports(actor).find(
       (report) => report.id === id,
@@ -684,6 +706,14 @@ export class InsightsService implements OnModuleDestroy {
       throw new ForbiddenException(
         'This report is unavailable for your ERP role.',
       );
+    if (isCurrencyReport(id))
+      return {
+        id,
+        title: definition.title,
+        generatedAt: new Date().toISOString(),
+        limit: LIMIT,
+        ...(await currencyReport(this.prisma, company, id, query, LIMIT)),
+      };
     let rows: ManagementReport['rows'] = [];
     let truncated = false;
     let note: string | undefined;
@@ -1369,7 +1399,10 @@ export class InsightsService implements OnModuleDestroy {
   async query(company: string, actor: Actor, input: unknown) {
     this.require(actor, 'ai');
     const question = v.text(v.object(input).question, 'Question', true, 2000)!;
-    const allowed = this.allowedReports(actor);
+    // The currency reports are interactive and contain vendor transaction data.
+    const allowed = this.allowedReports(actor).filter(
+      ({ id }) => !isCurrencyReport(id),
+    );
     if (!allowed.length)
       throw new ForbiddenException(
         'No management reports are permitted for this role.',

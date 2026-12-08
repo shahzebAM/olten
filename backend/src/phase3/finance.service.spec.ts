@@ -119,6 +119,7 @@ describe('Phase 3 Finance service business safeguards', () => {
     company: { findUnique: jest.fn() },
     accountingMapping: { findMany: jest.fn() },
     accountingJournal: { findUnique: jest.fn() },
+    ledgerAccount: { findUnique: jest.fn(), create: jest.fn() },
     financePayment: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -227,6 +228,8 @@ describe('Phase 3 Finance service business safeguards', () => {
       }),
     );
     db.financePayment.findUnique.mockResolvedValue(null);
+    db.ledgerAccount.findUnique.mockResolvedValue(null);
+    db.ledgerAccount.create.mockResolvedValue({ id: 'exchange-account' });
     db.financePayment.create.mockResolvedValue({
       id: 'new-payment',
       number: 'RCPT-2026-000001',
@@ -882,6 +885,196 @@ describe('Phase 3 Finance service business safeguards', () => {
       service.createPayment('Test', actor(), payment()),
     ).rejects.toThrow('exceeds the outstanding balance');
     expect(db.financePayment.create).not.toHaveBeenCalled();
+  });
+  const foreignBill = (overrides: Record<string, unknown> = {}) =>
+    document({
+      id: 'supplier-bill',
+      number: 'BILL-USD',
+      kind: 'BILL',
+      direction: 'AP',
+      partyId: 'supplier-1',
+      currency: 'USD',
+      exchangeRate: d('56'),
+      total: d('5600'),
+      subtotal: d('5600'),
+      taxAmount: d('0'),
+      // Legacy bill lines must reproduce the original posted peso totals.
+      data: {
+        items: [
+          {
+            accountCode: '5000',
+            description: 'Imported products',
+            quantity: '10',
+            unitPrice: '10',
+            taxRate: '0',
+            subtotal: '5600.00',
+          },
+        ],
+      },
+      ...overrides,
+    });
+  const foreignPayment = (overrides: Record<string, unknown> = {}) =>
+    payment({
+      direction: 'AP',
+      partyId: 'supplier-1',
+      amount: '40.00',
+      currency: 'USD',
+      exchangeRate: '55',
+      allocations: [{ documentId: 'supplier-bill', amount: '40.00' }],
+      ...overrides,
+    });
+
+  it('posts separate cash and payable carrying amounts and realizes gain and loss across partial foreign payments', async () => {
+    db.financeDocument.findFirst.mockResolvedValue(foreignBill());
+    await service.createPayment('Test', actor(), foreignPayment());
+    expect(db.financePayment.create).toHaveBeenCalledWith(
+      containing({
+        data: containing({
+          amount: d(2200),
+          currency: 'USD',
+          exchangeRate: d(55),
+          foreignAmount: d(40),
+          allocations: {
+            create: [
+              {
+                documentId: 'supplier-bill',
+                amount: d(2240),
+                foreignAmount: d(40),
+              },
+            ],
+          },
+        }),
+      }),
+    );
+    expect(db.ledgerAccount.create).toHaveBeenCalledWith({
+      data: {
+        company: 'Test',
+        code: 'FX-GAIN',
+        name: 'Realized exchange gain',
+        type: 'REVENUE',
+      },
+    });
+    expect(postJournal).toHaveBeenCalledWith(
+      db,
+      'Test',
+      actor(),
+      containing({
+        lines: [
+          { code: '2100', debit: '2240.00', credit: '0.00' },
+          { code: '1000', debit: '0.00', credit: '2200.00' },
+          { code: 'FX-GAIN', debit: '0.00', credit: '40.00' },
+        ],
+      }),
+    );
+
+    const remaining = foreignBill({
+      allocations: [
+        {
+          amount: d(2240),
+          foreignAmount: d(40),
+          payment: { status: 'POSTED', currency: 'USD' },
+        },
+      ],
+    });
+    db.financeDocument.findFirst.mockResolvedValue(remaining);
+    db.financeDocument.findMany.mockResolvedValue([remaining]);
+    await expect(
+      service.balances('Test', actor(), 'AP'),
+    ).resolves.toMatchObject({
+      documents: [
+        {
+          currency: 'USD',
+          exchangeRate: '56',
+          outstanding: '3360.00',
+          foreignOutstanding: '60.00',
+        },
+      ],
+    });
+    await service.createPayment(
+      'Test',
+      actor(),
+      foreignPayment({
+        amount: '60.00',
+        exchangeRate: '57',
+        idempotencyKey: 'foreign-final',
+        allocations: [{ documentId: 'supplier-bill', amount: '60.00' }],
+      }),
+    );
+    expect(postJournal).toHaveBeenLastCalledWith(
+      db,
+      'Test',
+      actor(),
+      containing({
+        lines: [
+          { code: '2100', debit: '3360.00', credit: '0.00' },
+          { code: '1000', debit: '0.00', credit: '3420.00' },
+          { code: 'FX-LOSS', debit: '60.00', credit: '0.00' },
+        ],
+      }),
+    );
+  });
+
+  it('replays equal foreign settlement submissions and rejects a changed payment rate', async () => {
+    db.financePayment.findUnique.mockResolvedValue({
+      ...foreignPayment(),
+      id: 'existing-foreign',
+      amount: d(2200),
+      exchangeRate: d(55),
+      foreignAmount: d(40),
+      paidAt: new Date('2026-10-11'),
+      allocations: [
+        { documentId: 'supplier-bill', amount: d(2240), foreignAmount: d(40) },
+      ],
+      paymentRequests: [],
+    });
+    await expect(
+      service.createPayment('Test', actor(), foreignPayment()),
+    ).resolves.toMatchObject({ id: 'existing-foreign' });
+    await expect(
+      service.createPayment(
+        'Test',
+        actor(),
+        foreignPayment({ exchangeRate: '55.1' }),
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(db.financePayment.create).not.toHaveBeenCalled();
+    expect(postJournal).not.toHaveBeenCalled();
+  });
+
+  it('requires a known same-currency balance and rejects over-allocation in the bill currency', async () => {
+    db.financeDocument.findFirst.mockResolvedValue(foreignBill());
+    await expect(
+      service.createPayment(
+        'Test',
+        actor(),
+        foreignPayment({ currency: 'EUR' }),
+      ),
+    ).rejects.toThrow('must match the bill currency');
+    await expect(
+      service.createPayment(
+        'Test',
+        actor(),
+        foreignPayment({
+          amount: '101.00',
+          allocations: [{ documentId: 'supplier-bill', amount: '101.00' }],
+        }),
+      ),
+    ).rejects.toThrow('exceeds the outstanding USD balance');
+    for (const history of [
+      {
+        allocations: [
+          { amount: d(560), payment: { status: 'POSTED', currency: 'PHP' } },
+        ],
+      },
+      { memos: [{ kind: 'CREDIT_MEMO', status: 'POSTED', total: d(560) }] },
+    ]) {
+      db.financeDocument.findFirst.mockResolvedValue(foreignBill(history));
+      await expect(
+        service.createPayment('Test', actor(), foreignPayment()),
+      ).rejects.toThrow('foreign balance could not be verified');
+    }
+    expect(db.financePayment.create).not.toHaveBeenCalled();
+    expect(postJournal).not.toHaveBeenCalled();
   });
   it('reuses an identical payment submission without another allocation or journal', async () => {
     db.financePayment.findUnique.mockResolvedValue({
