@@ -179,6 +179,9 @@ const blankOverview: Overview = {
   shipments: [],
   receipts: [],
 };
+const shipmentCurrencySuggestions = typeof Intl.supportedValuesOf === 'function'
+  ? [...new Set([...purchasingCurrencies, ...Intl.supportedValuesOf('currency')])]
+  : purchasingCurrencies;
 const inputClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-cyan-600 focus:outline-none';
 const buttonClass = 'rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50';
 const secondaryClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-100 disabled:opacity-50';
@@ -357,6 +360,7 @@ export default function ImportationModule({
     notes: '',
   });
   const [shipmentItems, setShipmentItems] = useState(() => [blankShipmentItem()]);
+  const shipmentCurrencyListId = useId();
   const [editingShipment, setEditingShipment] = useState('');
   const [logistics, setLogistics] = useState({
     forwarder: '',
@@ -444,7 +448,9 @@ export default function ImportationModule({
   }
 
   function changeShipmentCurrency(index: number, currency: string) {
-    const source = poOptions.find(option => option.id === shipmentItems[index].purchaseOrderItemId);
+    const item = shipmentItems[index];
+    if (item.currency === currency) return;
+    const source = poOptions.find(option => option.id === item.purchaseOrderItemId);
     const matchesSource = (source?.sourceCurrency ?? 'PHP') === currency;
     updateShipmentItem(index, {
       currency,
@@ -2163,9 +2169,11 @@ export default function ImportationModule({
                         </Field>
                       ))}
                     </div>
+                    <datalist id={shipmentCurrencyListId}>
+                      {shipmentCurrencySuggestions.map(code => <option key={code} value={code} />)}
+                    </datalist>
                     {shipmentItems.map((item, index) => {
                       const equivalent = pesoEquivalent(item.foreignUnitCost, item.exchangeRate, item.shippedQty);
-                      const currencies = [...new Set([...purchasingCurrencies, item.currency])];
                       return (
                       <div key={index} className="space-y-2 rounded-lg bg-slate-50 p-3">
                         <Field label="Purchase order line">
@@ -2198,9 +2206,19 @@ export default function ImportationModule({
                             </Field>
                           </div>
                           <Field label="Shipment currency">
-                            <select className={inputClass} value={item.currency} onChange={(e) => changeShipmentCurrency(index, e.target.value)}>
-                              {currencies.map(code => <option key={code}>{code}</option>)}
-                            </select>
+                            <input
+                              required
+                              list={shipmentCurrencyListId}
+                              className={inputClass}
+                              pattern="[A-Z]{3}"
+                              maxLength={3}
+                              placeholder="e.g. GBP"
+                              title="Enter a three-letter currency code"
+                              autoCapitalize="characters"
+                              spellCheck={false}
+                              value={item.currency}
+                              onChange={(e) => changeShipmentCurrency(index, e.target.value.toUpperCase())}
+                            />
                           </Field>
                           <Field label={`Unit cost (${item.currency})`}>
                             <input required type="number" min="0" step="0.000001" className={inputClass} value={item.foreignUnitCost} onChange={(e) => updateShipmentItem(index, { foreignUnitCost: e.target.value })} />
