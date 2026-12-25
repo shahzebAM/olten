@@ -17,12 +17,16 @@ jest.mock('@prisma/client', () => {
     admin: { findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn(), create: jest.fn(), count: jest.fn(), delete: jest.fn() },
     company: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn() },
     $disconnect: jest.fn().mockResolvedValue(undefined),
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   return { PrismaClient: jest.fn(() => mockClient), mockClient };
 });
 jest.mock('bcryptjs', () => ({ compare: jest.fn(async (value: string) => value === 'test-correct-password'), hash: jest.fn().mockResolvedValue('new-hashed-password') }));
 const mockPrisma = jest.requireMock('@prisma/client').mockClient;
+const readinessQuery = jest.requireMock<{
+  mockClient: { $queryRaw: jest.Mock };
+}>('@prisma/client').mockClient.$queryRaw;
 const phase3Prisma = jest.requireMock<{
   mockClient: {
     admin: { findFirst: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
@@ -82,6 +86,15 @@ describe('HTTP session protection', () => {
     expect(failed.body.accessToken).toBeUndefined();
     const accessToken = await login();
     expect(accessToken.split('.')).toHaveLength(3);
+  });
+
+  it('reports readiness only when the database connection can read the company table', async () => {
+    readinessQuery.mockResolvedValueOnce([]);
+    await request(app.getHttpServer()).get('/health/ready')
+      .expect('Cache-Control', 'no-store').expect(200, { status: 'ready' });
+    readinessQuery.mockRejectedValueOnce(new Error('database connection details'));
+    const unavailable = await request(app.getHttpServer()).get('/health/ready').expect(503);
+    expect(unavailable.body.message).toBe('Service is not ready.');
   });
 
   it('protects document reads and user management before controllers are invoked', async () => {

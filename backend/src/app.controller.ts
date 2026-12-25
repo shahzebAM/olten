@@ -1,6 +1,6 @@
 import { 
   Controller, Get, Post, Delete, Patch, Body, Param, 
-  HttpException, HttpStatus, ParseIntPipe, NotFoundException, UnauthorizedException, UseGuards, SetMetadata, Req, BadRequestException
+  HttpException, HttpStatus, ParseIntPipe, NotFoundException, UnauthorizedException, UseGuards, SetMetadata, Req, BadRequestException, Header, ServiceUnavailableException
 } from '@nestjs/common';
 import { AppService } from './app.service';
 import { PrismaClient } from '@prisma/client';
@@ -173,6 +173,18 @@ export class AppController {
   @SetMetadata('authPublic', true)
   getHello(): string { 
     return this.appService.getHello(); 
+  }
+
+  @Get('health/ready')
+  @SetMetadata('authPublic', true)
+  @Header('Cache-Control', 'no-store')
+  async readiness() {
+    try {
+      await prisma.$queryRaw`SELECT "id" FROM public."Company" LIMIT 0`;
+    } catch {
+      throw new ServiceUnavailableException('Service is not ready.');
+    }
+    return { status: 'ready' };
   }
 
   // ==========================================
