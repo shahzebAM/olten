@@ -13,13 +13,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service'; 
-import { PrismaClient } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
 import { PayrollAuthGuard } from '../auth/payroll-auth.guard';
 import type { PayrollRequest } from '../auth/payroll-auth.guard';
-import { AdminAuthGuard } from '../auth/admin-auth.guard';
-
-const prisma = new PrismaClient();
 
 @Controller() 
 export class EmployeesController {
@@ -187,39 +182,6 @@ export class EmployeesController {
     return await this.employeesService.updateSettings(data);
   }
 
-  // ==========================================
-  // ADMINS / USER CONTROL
-  // ==========================================
-  @Get('admins')
-  @UseGuards(AdminAuthGuard)
-  async getAdmins() {
-    return await prisma.admin.findMany();
-  }
-
-  @Post('admins')
-  @UseGuards(AdminAuthGuard)
-  async createAdmin(@Body() data: any) {
-    if (data.password) {
-      const salt = await bcrypt.genSalt(10);
-      data.password = await bcrypt.hash(data.password, salt);
-    }
-    return await prisma.admin.create({ data });
-  }
-
-  @Patch('admins/:id')
-  @UseGuards(AdminAuthGuard)
-  async updateAdmin(@Param('id') id: string, @Body() data: any) {
-    if (data.password) {
-      const salt = await bcrypt.genSalt(10);
-      data.password = await bcrypt.hash(data.password, salt);
-    }
-    
-    return await prisma.admin.update({
-      where: { id: Number(id) },
-      data
-    });
-  }
-
   @Get('employees/attendance/audit-lunch')
   @UseGuards(PayrollAuthGuard)
   async auditLunchDeductions(@Headers('x-company') company?: string) {
@@ -244,13 +206,5 @@ export class EmployeesController {
   @UseGuards(PayrollAuthGuard)
   async recalculateLunchDeductions(@Body() body: { company?: string; recordIds?: number[]; dryRun?: boolean }) {
     return await this.employeesService.recalculateHistoricalAttendance(body);
-  }
-  
-  @Delete('admins/:id')
-  @UseGuards(AdminAuthGuard)
-  async deleteAdmin(@Param('id') id: string) {
-    return await prisma.admin.delete({
-      where: { id: Number(id) }
-    });
   }
 }

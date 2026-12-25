@@ -1,0 +1,11 @@
+{
+  "parentCommit": "1b623acb72d5396916ef9a3413f07d1ad1b7ec2e",
+  "previousApproval": "payroll-fixed-salary-approval.json",
+  "scope": ["employee-bank-and-government-identifier-masking"],
+  "previousNonClassCodeSHA256": "1699030f1c559cee54b80b8fa80e1fa26f1d0aae1f4a8cc8ceb6946fbac15b99",
+  "nonClassCodeSHA256": "6f2b32cf10acc62a075a6194bf573b42cf568cb4f4c02716c80966c646e80b0b",
+  "printTemplatesSHA256": {
+    "payslip-print-area": "45f21a5183255ebcfc05c723381c91deb9d3501f317e29055d76860acb84ee11",
+    "report-print-area": "df036fb72dbe68cdaa579a1886b558a687789ea339593686592e6188476742a3"
+  }
+}

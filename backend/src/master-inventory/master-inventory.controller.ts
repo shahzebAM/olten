@@ -584,7 +584,10 @@ export class MasterInventoryController {
     return this.prisma.inventoryMovement.findMany({
       where: { company },
       orderBy: { date: 'desc' },
-      include: { warehouse: true, employee: true }
+      include: {
+        warehouse: true,
+        employee: { select: { id: true, employeeId: true, firstName: true, middleName: true, lastName: true } },
+      },
     });
   }
 

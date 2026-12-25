@@ -35,10 +35,13 @@ test('reads the reference layout, preserves alphanumeric IDs and ignores names/d
   const plan = planner.planBiometricImport(planner.normalizeBiometricPunches(result.rows), [{ id: 10, employeeId: 'TEST-005' }], [], result);
   assert.equal(plan.sessions[0].timeIn, '11:31'); assert.equal(plan.sessions[0].timeOut, '20:27');
 });
-test('reads actual OOXML content despite an .xls extension', async () => {
-  const data = xlsx.write(book([header, ['007', '', '', '10-12-2026', '08:00:59', 'IN', '']]), { type: 'array', bookType: 'xlsx' });
-  const result = await reader.readBiometricsFile({ name: 'biometrics.xls', size: data.byteLength, arrayBuffer: async () => data });
-  assert.equal(result.rows[0].personnelId, '007'); assert.equal(result.rows[0].time, '08:00:59');
+test('reads legacy XLS, modern XLSX, and OOXML files named with an XLS extension', async () => {
+  for (const [bookType, name] of [['biff8', 'biometrics.xls'], ['xlsx', 'biometrics.xlsx'], ['xlsx', 'biometrics.xls']]) {
+    const data = xlsx.write(book([header, ['007', '', '', '10-12-2026', '08:00:59', 'IN', '']]), { type: 'array', bookType });
+    const result = await reader.readBiometricsFile({ name, size: data.byteLength, arrayBuffer: async () => data });
+    assert.equal(result.rows[0].personnelId, '007', `${bookType} in ${name}`);
+    assert.equal(result.rows[0].time, '08:00:59', `${bookType} in ${name}`);
+  }
 });
 
 test('blank workbook TIME cells create blank attendance while separate pairs remain distinct', async () => {

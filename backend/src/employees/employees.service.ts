@@ -14,7 +14,7 @@ import {
   validatePayrollProfile,
 } from './payroll-profile';
 import { multiplyPayrollCents, toPayrollMoneyCents } from './payroll-money';
-import type { Attendance, Settings } from '@prisma/client';
+import type { Attendance, Employee, Settings } from '@prisma/client';
 import type { AttendanceCalcResult } from './attendance-calculator';
 import {
   APP_ATTENDANCE_POLICY,
@@ -37,6 +37,37 @@ export type {
 } from './attendance-calculator';
 
 const prisma = new PrismaClient();
+const employeeIdentifierFields = ['tin', 'sssNumber', 'philhealth', 'pagIbig', 'bankAccount'] as const;
+const employeeUpdateFields = new Set([
+  'employeeId', 'firstName', 'middleName', 'lastName', 'company',
+  'dateOfBirth', 'address', 'civilStatus', 'baseRate', 'payrollProfile',
+  'employmentStatus', 'cashAdvanceBalance', 'cashAdvanceInstallment',
+  'loanBalance', 'loanInstallment', ...employeeIdentifierFields,
+]);
+
+const maskEmployeeIdentifier = (value: string | null) => {
+  if (!value?.trim()) return null;
+  const digits = value.replace(/\D/g, '');
+  return digits.length > 4 ? `•••• ${digits.slice(-4)}` : '••••';
+};
+
+const maskEmployeeIdentifiers = (employee: Employee) => {
+  const maskedEmployee = { ...employee };
+  for (const field of employeeIdentifierFields) {
+    maskedEmployee[field] = maskEmployeeIdentifier(employee[field]);
+  }
+  return maskedEmployee;
+};
+
+function employeeIdentifierInput(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value !== 'string') {
+    throw new BadRequestException('Employee identifiers must be text.');
+  }
+  const trimmed = value.trim();
+  return trimmed.startsWith('••••') ? null : trimmed || null;
+}
+
 // Changing calculation rules invalidates previews prepared by earlier releases.
 export const PAYROLL_CALCULATION_VERSION = 'same-day-breaks-20261030-v3';
 type PayrollDatabase = Pick<
@@ -391,9 +422,10 @@ export class EmployeesService {
   // EMPLOYEES
   // ==========================================
   async getEmployees(company?: string) {
-    return company
+    const employees = company
       ? await prisma.employee.findMany({ where: { company } })
       : await prisma.employee.findMany();
+    return employees.map(maskEmployeeIdentifiers);
   }
 
   async createEmployee(data: any) {
@@ -401,7 +433,7 @@ export class EmployeesService {
     // SECURITY FIX: Forces empty strings to NULL to prevent Unique Constraint crashes
     const sanitize = (val: any) => (val && val.toString().trim() !== '') ? val.toString().trim() : null;
 
-    return await prisma.employee.create({ 
+    const employee = await prisma.employee.create({
       data: {
         employeeId: data.employeeId,
         firstName: data.firstName,
@@ -419,22 +451,26 @@ export class EmployeesService {
             }
           : {}),
         employmentStatus: data.employmentStatus,
-        tin: sanitize(data.tin),
-        sssNumber: sanitize(data.sssNumber),
-        philhealth: sanitize(data.philhealth),
-        pagIbig: sanitize(data.pagIbig),
-        bankAccount: sanitize(data.bankAccount),
+        tin: employeeIdentifierInput(data.tin),
+        sssNumber: employeeIdentifierInput(data.sssNumber),
+        philhealth: employeeIdentifierInput(data.philhealth),
+        pagIbig: employeeIdentifierInput(data.pagIbig),
+        bankAccount: employeeIdentifierInput(data.bankAccount),
         cashAdvanceBalance: data.cashAdvanceBalance || 0,
         cashAdvanceInstallment: data.cashAdvanceInstallment || 0,
         loanBalance: data.loanBalance || 0,
         loanInstallment: data.loanInstallment || 0,
-      } 
+      }
     });
+    return maskEmployeeIdentifiers(employee);
   }
 
   async updateEmployee(id: number, data: any) {
     const { id: _id, ...cleanData } = data;
     const employeePatch = cleanData as Record<string, unknown>;
+    if (Object.keys(employeePatch).some((field) => !employeeUpdateFields.has(field))) {
+      throw new BadRequestException('Invalid employee update fields.');
+    }
     const payrollProfile = employeePatch.payrollProfile;
     if (payrollProfile !== undefined)
       employeePatch.payrollProfile =
@@ -443,23 +479,28 @@ export class EmployeesService {
     // SECURITY FIX: Strip out empty values on updates too
     const sanitize = (val: any) => (val && val.toString().trim() !== '') ? val.toString().trim() : null;
     
-    if (cleanData.tin !== undefined) cleanData.tin = sanitize(cleanData.tin);
-    if (cleanData.sssNumber !== undefined) cleanData.sssNumber = sanitize(cleanData.sssNumber);
-    if (cleanData.philhealth !== undefined) cleanData.philhealth = sanitize(cleanData.philhealth);
-    if (cleanData.pagIbig !== undefined) cleanData.pagIbig = sanitize(cleanData.pagIbig);
-    if (cleanData.bankAccount !== undefined) cleanData.bankAccount = sanitize(cleanData.bankAccount);
+    for (const field of employeeIdentifierFields) {
+      const identifier = employeeIdentifierInput(employeePatch[field]);
+      if (identifier === null) {
+        delete employeePatch[field];
+      } else {
+        employeePatch[field] = identifier;
+      }
+    }
     if (cleanData.middleName !== undefined) cleanData.middleName = sanitize(cleanData.middleName);
 
-    return await prisma.employee.update({
+    const employee = await prisma.employee.update({
       where: { id },
       data: cleanData,
     });
+    return maskEmployeeIdentifiers(employee);
   }
 
   async deleteEmployee(id: number) {
-    return await prisma.employee.delete({
+    const employee = await prisma.employee.delete({
       where: { id },
     });
+    return maskEmployeeIdentifiers(employee);
   }
 
   // ==========================================

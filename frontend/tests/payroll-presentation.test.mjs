@@ -11,6 +11,7 @@ const workflowApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-wor
 const biometricsApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-biometrics-approval.json', import.meta.url), 'utf8'));
 const sameDayApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-same-day-breaks-approval.json', import.meta.url), 'utf8'));
 const fixedSalaryApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-fixed-salary-approval.json', import.meta.url), 'utf8'));
+const identifierMaskingApproved = JSON.parse(readFileSync(new URL('./fixtures/payroll-identifier-masking-approval.json', import.meta.url), 'utf8'));
 const source = readFileSync(new URL('../src/modules/PayrollModule.tsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const tree = ts.createSourceFile('PayrollModule.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
@@ -37,6 +38,10 @@ test('approved rest-day payroll changes chain to the retained Excel and UI basel
   assert.deepEqual(sameDayApproved.scope, ['same-day-session-break-accounting', 'payroll-break-explanation']);
   assert.equal(fixedSalaryApproved.previousNonClassCodeSHA256, sameDayApproved.nonClassCodeSHA256);
   assert.equal(fixedSalaryApproved.parentCommit, '85eced3153af3ea56aabd22de0ac8270d4d3d705');
+  assert.equal(identifierMaskingApproved.parentCommit, '1b623acb72d5396916ef9a3413f07d1ad1b7ec2e');
+  assert.equal(identifierMaskingApproved.previousApproval, 'payroll-fixed-salary-approval.json');
+  assert.deepEqual(identifierMaskingApproved.scope, ['employee-bank-and-government-identifier-masking']);
+  assert.equal(identifierMaskingApproved.previousNonClassCodeSHA256, fixedSalaryApproved.nonClassCodeSHA256);
   const transformed = ts.transform(tree, [context => {
     const visit = node => {
       if (ts.isImportDeclaration(node) && !node.importClause && node.moduleSpecifier.text === './payroll-workspace.css') return undefined;
@@ -46,7 +51,7 @@ test('approved rest-day payroll changes chain to the retained Excel and UI basel
     return node => ts.visitNode(node, visit);
   }]);
   try {
-    assert.equal(hash(printer.printFile(transformed.transformed[0])), fixedSalaryApproved.nonClassCodeSHA256);
+    assert.equal(hash(printer.printFile(transformed.transformed[0])), identifierMaskingApproved.nonClassCodeSHA256);
   } finally { transformed.dispose(); }
 });
 
@@ -69,6 +74,7 @@ test('payslips include the approved rest-day snapshot breakdown and summary prin
   assert.deepEqual(templates, workflowApproved.printTemplatesSHA256);
   assert.deepEqual(templates, biometricsApproved.printTemplatesSHA256);
   assert.deepEqual(templates, sameDayApproved.printTemplatesSHA256);
+  assert.deepEqual(templates, identifierMaskingApproved.printTemplatesSHA256);
 });
 
 test('payroll palette is opt-in and its stylesheet applies only to screen media', () => {

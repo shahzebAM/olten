@@ -16,7 +16,7 @@ async function bootstrap() {
   app.use((request: Request, response: Response, next: NextFunction) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
-    if (/^\/(?:api\/)?(?:auth|login|setup|admins)(?:\/|$)/.test(request.path)) response.setHeader('Cache-Control', 'no-store');
+    if (/^\/(?:api\/)?(?:auth|login|setup|admins|employees)(?:\/|$)/.test(request.path)) response.setHeader('Cache-Control', 'no-store');
     next();
   });
   // The ?? has been changed back to || so it safely runs everywhere

@@ -2,7 +2,7 @@ jest.mock('@prisma/client', () => {
   const actual =
     jest.requireActual<typeof import('@prisma/client')>('@prisma/client');
   const mockDatabase = {
-    employee: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    employee: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
     settings: { findUnique: jest.fn() },
     attendance: { findMany: jest.fn() },
     payroll: { create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -474,10 +474,72 @@ describe('authoritative payroll preview and save', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(database.employee.update).not.toHaveBeenCalled();
+    database.employee.update.mockResolvedValue(employee);
     await service.updateEmployee(1, { payrollProfile: profile });
     expect(database.employee.update).toHaveBeenCalledWith({
       where: { id: 1 },
       data: { payrollProfile: profile },
     });
+  });
+});
+
+describe('employee identifier privacy', () => {
+  const service = new EmployeesService();
+  const stored = {
+    ...employee,
+    tin: '000-111-222-000',
+    sssNumber: '123-45-6789',
+    philhealth: '0001',
+    pagIbig: null,
+    bankAccount: '00000001234',
+  };
+  const masked = {
+    ...employee,
+    tin: '•••• 2000',
+    sssNumber: '•••• 6789',
+    philhealth: '••••',
+    pagIbig: null,
+    bankAccount: '•••• 1234',
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('masks company directory results without altering the source record', async () => {
+    database.employee.findMany.mockResolvedValue([stored]);
+    await expect(service.getEmployees('Company A')).resolves.toEqual([masked]);
+    expect(stored.bankAccount).toBe('00000001234');
+    expect(database.employee.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves stored identifiers when PATCH sends old placeholders or empty fields', async () => {
+    database.employee.update.mockResolvedValue(stored);
+    await expect(service.updateEmployee(1, {
+      tin: '•••• 2000', bankAccount: ' ', sssNumber: null, cashAdvanceBalance: 100,
+    })).resolves.toEqual(masked);
+    expect(database.employee.update).toHaveBeenCalledWith({
+      where: { id: 1 }, data: { cashAdvanceBalance: 100 },
+    });
+  });
+
+  it('preserves leading zeroes when saving a replacement and masks the response', async () => {
+    database.employee.update.mockResolvedValue({ ...stored, bankAccount: '0000028374' });
+    await expect(service.updateEmployee(1, { bankAccount: ' 0000028374 ' })).resolves.toEqual({
+      ...masked, bankAccount: '•••• 8374',
+    });
+    expect(database.employee.update).toHaveBeenCalledWith({
+      where: { id: 1 }, data: { bankAccount: '0000028374' },
+    });
+  });
+
+  it('masks identifiers on creation and deletion responses', async () => {
+    database.employee.create.mockResolvedValue(stored);
+    database.employee.delete.mockResolvedValue(stored);
+    await expect(service.createEmployee(stored)).resolves.toEqual(masked);
+    await expect(service.deleteEmployee(1)).resolves.toEqual(masked);
+  });
+
+  it('rejects nested employee edits that could write payroll records', async () => {
+    await expect(service.updateEmployee(1, { payrolls: {} })).rejects.toBeInstanceOf(BadRequestException);
+    expect(database.employee.update).not.toHaveBeenCalled();
   });
 });

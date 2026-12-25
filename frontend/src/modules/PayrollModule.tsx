@@ -12,6 +12,8 @@ import type { PayrollProfileEmployee } from './PayrollProfileEditor';
 import CompanyPayrollSetup from './CompanyPayrollSetup';
 import type { PayrollDefaults, PayrollProfile } from '../../../backend/src/employees/payroll-profile';
 import { buildEmployeePaySetup, createPaySetupDraft, effectiveEmployeePayProfile } from '../lib/employeePaySetup';
+import { emptyEmployeeIdentifiers, getEmployeeIdentifierChanges, readMaskedEmployeeIdentifiers } from '../lib/employeeIdentifiers';
+import type { SavedEmployeeIdentifiers } from '../lib/employeeIdentifiers';
 import { getCutoffDates, getInitialCutoff, moveCutoff } from '../lib/attendanceEntry';
 import type { AttendanceEntryRecord as AttendanceRecord, CutoffSelection } from '../lib/attendanceEntry';
 import { getApiAuthHeaders } from '../lib/apiSession';
@@ -120,7 +122,7 @@ const TimePicker12h = ({ value, onChange, disabled = false, compact = false }: a
   );
 };
 
-const InputField = ({ label, required = false, type = "text", placeholder = "", value, onChange, step, disabled = false, compact = false }: any) => {
+const InputField = ({ label, required = false, type = "text", placeholder = "", value, onChange, step, disabled = false, compact = false, autoComplete, inputMode }: any) => {
   const renderInput = () => {
     if (type === 'date') {
       return (
@@ -134,7 +136,7 @@ const InputField = ({ label, required = false, type = "text", placeholder = "", 
       );
     }
     return (
-      <input required={required} type={type} step={step} placeholder={placeholder} value={value} onChange={onChange} disabled={disabled} className={`w-full border rounded-lg focus:outline-none transition-all shadow-sm placeholder:text-slate-400 text-slate-800 ${compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-sm'} ${disabled ? 'bg-slate-100 border-slate-200 cursor-not-allowed text-slate-500' : 'bg-white border-slate-300 focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600'}`} />
+      <input required={required} type={type} step={step} placeholder={placeholder} value={value} onChange={onChange} disabled={disabled} autoComplete={autoComplete} inputMode={inputMode} className={`w-full border rounded-lg focus:outline-none transition-all shadow-sm placeholder:text-slate-400 text-slate-800 ${compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-sm'} ${disabled ? 'bg-slate-100 border-slate-200 cursor-not-allowed text-slate-500' : 'bg-white border-slate-300 focus:ring-4 focus:ring-blue-600/10 focus:border-blue-600'}`} />
     );
   };
 
@@ -148,7 +150,13 @@ const InputField = ({ label, required = false, type = "text", placeholder = "", 
   );
 };
 
-const EmployeeFormFields = ({ formData, handleChange }: any) => (
+type EmployeeFieldFormat = 'tin' | 'sss' | 'philhealth' | 'pagibig' | 'bank' | 'standard';
+
+const EmployeeFormFields = ({ formData, handleChange, savedIdentifiers }: {
+  formData: typeof initialFormState;
+  handleChange: (field: keyof typeof initialFormState, format: EmployeeFieldFormat) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  savedIdentifiers?: SavedEmployeeIdentifiers;
+}) => (
   <>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
       <InputField required label="Employee ID" placeholder="Biometric ID" value={formData.employeeId} onChange={handleChange('employeeId', 'standard')} />
@@ -194,7 +202,7 @@ const EmployeeFormFields = ({ formData, handleChange }: any) => (
           </div>
         </div>
       </div>
-      <InputField label="Bank Account No." placeholder="Optional (Numbers only)" value={formData.bankAccount} onChange={handleChange('bankAccount', 'bank')} />
+      <InputField label="Bank Account No." placeholder={savedIdentifiers?.bankAccount ?? 'Optional (Numbers only)'} value={formData.bankAccount} onChange={handleChange('bankAccount', 'bank')} autoComplete="off" inputMode="numeric" />
     </div>
 
     <hr className="border-t border-slate-200 my-5 sm:my-6" />
@@ -209,11 +217,14 @@ const EmployeeFormFields = ({ formData, handleChange }: any) => (
     <hr className="border-t border-slate-200 my-5 sm:my-6" />
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-      <InputField label="TIN" placeholder="000-000-000-000" value={formData.tin} onChange={handleChange('tin', 'tin')} />
-      <InputField label="SSS Number" placeholder="00-0000000-0" value={formData.sssNumber} onChange={handleChange('sssNumber', 'sss')} />
-      <InputField label="PhilHealth" placeholder="0000-0000-0000" value={formData.philhealth} onChange={handleChange('philhealth', 'philhealth')} />
-      <InputField label="Pag-IBIG" placeholder="0000-0000-0000" value={formData.pagIbig} onChange={handleChange('pagIbig', 'pagibig')} />
+      <InputField label="TIN" placeholder={savedIdentifiers?.tin ?? '000-000-000-000'} value={formData.tin} onChange={handleChange('tin', 'tin')} autoComplete="off" inputMode="numeric" />
+      <InputField label="SSS Number" placeholder={savedIdentifiers?.sssNumber ?? '00-0000000-0'} value={formData.sssNumber} onChange={handleChange('sssNumber', 'sss')} autoComplete="off" inputMode="numeric" />
+      <InputField label="PhilHealth" placeholder={savedIdentifiers?.philhealth ?? '0000-0000-0000'} value={formData.philhealth} onChange={handleChange('philhealth', 'philhealth')} autoComplete="off" inputMode="numeric" />
+      <InputField label="Pag-IBIG" placeholder={savedIdentifiers?.pagIbig ?? '0000-0000-0000'} value={formData.pagIbig} onChange={handleChange('pagIbig', 'pagibig')} autoComplete="off" inputMode="numeric" />
     </div>
+    {savedIdentifiers && Object.values(savedIdentifiers).some(Boolean) && (
+      <p className="text-sm text-slate-600">Leave the bank account and government ID fields blank to keep the saved numbers. Enter a new number to replace one.</p>
+    )}
   </>
 );
 
@@ -224,11 +235,11 @@ const EmployeeFormFields = ({ formData, handleChange }: any) => (
 const initialFormState = {
   employeeId: '', firstName: '', middleName: '', lastName: '', dateOfBirth: '',
   civilStatus: 'Single', address: '', employmentStatus: 'Probationary',
-  baseRate: '', bankAccount: '', tin: '', sssNumber: '', philhealth: '', pagIbig: '',
+  baseRate: '', ...emptyEmployeeIdentifiers,
   cashAdvanceBalance: '', cashAdvanceInstallment: '', loanBalance: '', loanInstallment: ''
 };
 
-interface Employee {
+interface Employee extends SavedEmployeeIdentifiers {
   id: number;
   employeeId?: string; 
   firstName: string;
@@ -241,11 +252,6 @@ interface Employee {
   baseRate: number;
   payrollProfile?: PayrollProfile | null;
   employmentStatus: string;
-  tin: string;
-  sssNumber: string;
-  philhealth: string;
-  pagIbig: string;
-  bankAccount: string;
   cashAdvanceBalance: number;
   cashAdvanceInstallment: number;
   loanBalance: number;
@@ -459,6 +465,7 @@ const [payrollActiveSearchQuery, setPayrollActiveSearchQuery] = useState('');
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [activeEmployee, setActiveEmployee] = useState<Employee | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const editingEmployee = editingId === null ? undefined : employees.find(employee => employee.id === editingId);
   const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' } | null>(null);
 
 const [tempShiftStart, setTempShiftStart] = useState('08:00');
@@ -556,7 +563,8 @@ const [tempShiftStart, setTempShiftStart] = useState('08:00');
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (scope !== workspaceVersion.current) return;
-      setEmployees(Array.isArray(data) ? data : (data.data || []));
+      const rows: Employee[] = Array.isArray(data) ? data : (data.data || []);
+      setEmployees(rows.map(employee => ({ ...employee, ...readMaskedEmployeeIdentifiers(employee) })));
     } catch { if (scope === workspaceVersion.current) showToast("Could not fetch employees.", "error"); }
   };
 
@@ -720,6 +728,7 @@ const toCents = (val: any): number => {
   const closeEmployeeModal = () => {
     if (isSaving) return;
     if (employeeFormDirty && !window.confirm('Discard unsaved employee details and pay setup?')) return;
+    setFormData(current => ({ ...current, ...emptyEmployeeIdentifiers }));
     setIsEditModalOpen(false);
   };
 
@@ -1025,7 +1034,7 @@ const toCents = (val: any): number => {
     reader.readAsText(file);
   };
 
-  const handleFormattedChange = (field: string, type: 'tin' | 'sss' | 'philhealth' | 'pagibig' | 'bank' | 'standard') => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleFormattedChange = (field: keyof typeof initialFormState, type: EmployeeFieldFormat) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     let val = e.target.value;
     if (type !== 'standard') {
       let digits = val.replace(/\D/g, ''); 
@@ -1071,17 +1080,14 @@ const toCents = (val: any): number => {
 
     employeeSaveLock.current = scope;
     setIsSaving(true);
+    const { bankAccount, tin, sssNumber, philhealth, pagIbig, ...employeeDetails } = formData;
     const payload = {
-      ...formData, 
+      ...employeeDetails,
+      ...getEmployeeIdentifierChanges({ bankAccount, tin, sssNumber, philhealth, pagIbig }),
       employeeId: formData.employeeId.trim(), 
       company: selectedCompany, 
       ...savedPaySetup, dateOfBirth: new Date(formData.dateOfBirth).toISOString(),
       middleName: formData.middleName?.trim() || null, 
-      bankAccount: formData.bankAccount?.trim() || null, 
-      tin: formData.tin?.trim() || null,
-      sssNumber: formData.sssNumber?.trim() || null, 
-      philhealth: formData.philhealth?.trim() || null, 
-      pagIbig: formData.pagIbig?.trim() || null,
       cashAdvanceBalance: parseFloat(formData.cashAdvanceBalance) || 0,
       cashAdvanceInstallment: parseFloat(formData.cashAdvanceInstallment) || 0,
       loanBalance: parseFloat(formData.loanBalance) || 0,
@@ -1098,12 +1104,15 @@ const toCents = (val: any): number => {
         showToast(errorData.message || "Failed to save. Employee ID or Govt ID already exists.", "error"); 
         return; 
       }
-      const savedEmployee = await response.json();
+      const responseEmployee: Employee = await response.json();
+      const savedEmployee = { ...responseEmployee, ...readMaskedEmployeeIdentifiers(responseEmployee) };
       if (savedEmployee.company !== selectedCompany || !Number.isSafeInteger(savedEmployee.id) || !savedEmployee.payrollProfile) throw new Error('The server did not confirm employee details and pay setup.');
       if (scope !== workspaceVersion.current) return;
       setActiveEmployee(current => current?.id === savedEmployee.id ? { ...current, ...savedEmployee } : current);
       setEmployees(current => current.map(employee => employee.id === savedEmployee.id ? { ...employee, ...savedEmployee } : employee));
-      setEmployeeFormBaseline(JSON.stringify({ formData, paySetup }));
+      const savedFormData = { ...formData, ...emptyEmployeeIdentifiers };
+      setFormData(savedFormData);
+      setEmployeeFormBaseline(JSON.stringify({ formData: savedFormData, paySetup }));
       setPreviewRevision(version => version + 1);
       await fetchEmployees();
       if (scope !== workspaceVersion.current) return;
@@ -1130,8 +1139,7 @@ const toCents = (val: any): number => {
       firstName: emp.firstName, middleName: emp.middleName || '', lastName: emp.lastName,
       dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.split('T')[0] : '', civilStatus: emp.civilStatus,
       address: emp.address, employmentStatus: emp.employmentStatus, baseRate: emp.baseRate.toString(),
-      bankAccount: emp.bankAccount || '', tin: emp.tin || '', sssNumber: emp.sssNumber || '',
-      philhealth: emp.philhealth || '', pagIbig: emp.pagIbig || '',
+      ...emptyEmployeeIdentifiers,
       cashAdvanceBalance: emp.cashAdvanceBalance ? emp.cashAdvanceBalance.toString() : '',
       cashAdvanceInstallment: emp.cashAdvanceInstallment ? emp.cashAdvanceInstallment.toString() : '',
       loanBalance: emp.loanBalance ? emp.loanBalance.toString() : '',
@@ -1390,7 +1398,7 @@ const toCents = (val: any): number => {
             </div>
             <form onSubmit={handleSubmitEmployee} className="flex flex-col flex-1 overflow-hidden">
               <fieldset disabled={isSaving} className="overflow-y-auto p-4 sm:p-6 flex-1 space-y-6">
-                <EmployeeFormFields formData={formData} handleChange={handleFormattedChange} />
+                 <EmployeeFormFields formData={formData} handleChange={handleFormattedChange} savedIdentifiers={editingEmployee} />
                 <PayrollProfileFields value={paySetup} onChange={setPaySetup} baseRate={formData.baseRate} onBaseRateChange={value => setFormData(current => ({ ...current, baseRate: value }))} companyDefaults={companyDefaults} defaultsError={companyPaySetup.error} cutoffStart={payrollStartDate} cutoffEnd={payrollEndDate} />
                 {paySetup.rulesSource === 'COMPANY' && !companyDefaults && <button type="button" onClick={() => setDefaultsReloadVersion(version => version + 1)} className="text-sm font-semibold text-green-700 underline">Retry company payroll defaults</button>}
               </fieldset>

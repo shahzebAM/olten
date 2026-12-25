@@ -9,6 +9,8 @@ import { CompaniesController } from '../companies/companies.controller';
 import { DocumentController } from '../documentation/document.controller';
 import { DocumentService } from '../documentation/document.service';
 import { DriveService } from '../documentation/drive.service';
+import { EmployeesController } from '../employees/employees.controller';
+import { EmployeesService } from '../employees/employees.service';
 
 jest.mock('@prisma/client', () => {
   const mockClient = {
@@ -37,8 +39,18 @@ describe('HTTP session protection', () => {
     process.env.SESSION_SECRET = 'http-test-session-key-with-at-least-32-bytes';
     const module = await Test.createTestingModule({
       imports: [AuthSessionModule],
-      controllers: [AppController, CompaniesController, DocumentController],
-      providers: [AppService, { provide: DocumentService, useValue: docs }, { provide: DriveService, useValue: {} }],
+      controllers: [
+        EmployeesController,
+        AppController,
+        CompaniesController,
+        DocumentController,
+      ],
+      providers: [
+        AppService,
+        { provide: DocumentService, useValue: docs },
+        { provide: DriveService, useValue: {} },
+        { provide: EmployeesService, useValue: {} },
+      ],
     }).compile();
     app = module.createNestApplication();
     await app.init();
@@ -80,10 +92,30 @@ describe('HTTP session protection', () => {
     expect(mockPrisma.admin.update).not.toHaveBeenCalled();
   });
 
-  it('allows authenticated reads without revealing password hashes', async () => {
+  it.each(['/admins', '/api/admins'])(
+    'returns an authenticated admin listing without password material at %s',
+    async (path) => {
+      const token = await login();
+      const admins = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(admins.body).toEqual([
+        {
+          id: admin.id,
+          username: admin.username,
+          role: admin.role,
+          modules: admin.modules,
+          moduleOrder: [],
+          status: admin.status,
+          isOnline: false,
+        },
+      ]);
+    },
+  );
+
+  it('allows authorized users to read their workspace document notifications', async () => {
     const token = await login();
-    const admins = await request(app.getHttpServer()).get('/admins').set('Authorization', `Bearer ${token}`).expect(200);
-    expect(admins.body[0].password).toBeUndefined();
     await request(app.getHttpServer()).get('/api/docs/notifications').set('Authorization', `Bearer ${token}`).set('x-company', 'Surgicom').expect(200);
     expect(docs.getActiveNotifications).toHaveBeenCalledWith('Surgicom');
   });

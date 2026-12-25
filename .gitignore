@@ -13,6 +13,7 @@ yarn.lock
 .env
 .env.*
 !.env.example
+/backend/drive-credentials.json
 
 # =========================
 # Backend (NestJS / Prisma)
