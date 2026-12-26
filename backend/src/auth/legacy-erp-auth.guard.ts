@@ -12,6 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { PrismaClient } from '@prisma/client';
 import type { Request } from 'express';
 import { AuthSessionService } from './auth-session.service';
+import { withCompanyRows } from '../employees/payroll-company-scope';
 
 type Scope = 'sales' | 'purchasing' | 'inventory' | 'qr';
 type Model =
@@ -175,8 +176,10 @@ export class LegacyErpAuthGuard implements CanActivate, OnModuleDestroy {
     for (const [table, ids] of references) {
       // Legacy ad-hoc PO/catalog IDs may not yet exist. Preserve that workflow,
       // while rejecting every existing reference owned by a different company.
-      const records = await this.lookup(table, [...ids]);
-      if (records.some((record) => record.company !== company))
+      const records = await this.lookup(table, [...ids], company);
+      const missingEmployee = table === 'employee'
+        && records.length !== new Set([...ids].map(Number)).size;
+      if (missingEmployee || records.some((record) => record.company !== company))
         throw new ForbiddenException(
           'A referenced record belongs to another workspace.',
         );
@@ -189,12 +192,12 @@ export class LegacyErpAuthGuard implements CanActivate, OnModuleDestroy {
   }
 
   private async requireRecord(model: Model, id: string, company: string) {
-    const [record] = await this.lookup(model, [id]);
+    const [record] = await this.lookup(model, [id], company);
     if (!record || record.company !== company)
       throw new NotFoundException('Record not found in this workspace.');
   }
 
-  private lookup(model: Model, ids: string[]): Promise<{ company: string }[]> {
+  private lookup(model: Model, ids: string[], company: string): Promise<{ company: string }[]> {
     const numeric = ids.map(Number);
     if (
       ['product', 'warehouse', 'employee'].includes(model) &&
@@ -214,10 +217,10 @@ export class LegacyErpAuthGuard implements CanActivate, OnModuleDestroy {
           select,
         });
       case 'employee':
-        return this.prisma.employee.findMany({
-          where: { id: { in: numeric } },
+        return withCompanyRows(this.prisma, company, (tx) => tx.employee.findMany({
+          where: { id: { in: numeric }, company },
           select,
-        });
+        }));
       case 'customer':
         return this.prisma.customer.findMany({
           where: { id: { in: ids } },

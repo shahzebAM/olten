@@ -21,9 +21,13 @@ model Employee {
   payrollProfile         Json?
   employmentStatus       String
   tin                    String?             @unique
+  tinLookup              String?             @unique
   sssNumber              String?             @unique
+  sssNumberLookup        String?             @unique
   philhealth             String?             @unique
+  philhealthLookup       String?             @unique
   pagIbig                String?             @unique
+  pagIbigLookup          String?             @unique
   bankAccount            String?
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @default(now()) @updatedAt

@@ -22,7 +22,9 @@ jest.mock('@prisma/client', () => {
     employee: { findFirst: jest.fn(), findMany: jest.fn() },
     attendance: { findFirst: jest.fn(), findMany: jest.fn() },
     payroll: { findFirst: jest.fn(), findMany: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     $disconnect: jest.fn().mockResolvedValue(undefined),
+    $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(mockClient)),
   };
   return { ...actual, PrismaClient: jest.fn(() => mockClient), mockClient };
 });

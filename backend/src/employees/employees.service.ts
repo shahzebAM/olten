@@ -2,10 +2,12 @@ import {
   Injectable,
   BadRequestException,
   ConflictException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { importBiometricAttendance } from './biometrics-attendance.service';
+import { payrollCompanyDatabase } from './payroll-company-scope';
 import { getAttendanceSourceFingerprint } from './attendance-session-source';
 import {
   resolveEffectivePayrollProfile,
@@ -14,6 +16,16 @@ import {
   validatePayrollProfile,
 } from './payroll-profile';
 import { multiplyPayrollCents, toPayrollMoneyCents } from './payroll-money';
+import {
+  employeeIdentifierFields,
+  employeeIdentifierLookups,
+  isEncryptedEmployeeIdentifier,
+  loadEmployeeIdentifierProtection,
+} from './employee-identifier-protection';
+import type {
+  EmployeeIdentifierField,
+  EmployeeIdentifierLookup,
+} from './employee-identifier-protection';
 import type { Attendance, Employee, Settings } from '@prisma/client';
 import type { AttendanceCalcResult } from './attendance-calculator';
 import {
@@ -36,8 +48,7 @@ export type {
   AttendanceCalcResult,
 } from './attendance-calculator';
 
-const prisma = new PrismaClient();
-const employeeIdentifierFields = ['tin', 'sssNumber', 'philhealth', 'pagIbig', 'bankAccount'] as const;
+const prisma = payrollCompanyDatabase(new PrismaClient());
 const employeeUpdateFields = new Set([
   'employeeId', 'firstName', 'middleName', 'lastName', 'company',
   'dateOfBirth', 'address', 'civilStatus', 'baseRate', 'payrollProfile',
@@ -45,26 +56,15 @@ const employeeUpdateFields = new Set([
   'loanBalance', 'loanInstallment', ...employeeIdentifierFields,
 ]);
 
-const maskEmployeeIdentifier = (value: string | null) => {
-  if (!value?.trim()) return null;
-  const digits = value.replace(/\D/g, '');
-  return digits.length > 4 ? `•••• ${digits.slice(-4)}` : '••••';
-};
-
-const maskEmployeeIdentifiers = (employee: Employee) => {
-  const maskedEmployee = { ...employee };
-  for (const field of employeeIdentifierFields) {
-    maskedEmployee[field] = maskEmployeeIdentifier(employee[field]);
-  }
-  return maskedEmployee;
-};
-
 function employeeIdentifierInput(value: unknown): string | null {
   if (value == null) return null;
   if (typeof value !== 'string') {
     throw new BadRequestException('Employee identifiers must be text.');
   }
   const trimmed = value.trim();
+  if (isEncryptedEmployeeIdentifier(trimmed)) {
+    throw new BadRequestException('Enter a new employee identifier.');
+  }
   return trimmed.startsWith('••••') ? null : trimmed || null;
 }
 
@@ -417,6 +417,41 @@ export const calculatePhilippinePayrollTax = (
 
 @Injectable()
 export class EmployeesService {
+
+  private readonly employeeIdentifiers = loadEmployeeIdentifierProtection();
+
+  private maskEmployeeIdentifiers(employee: Employee) {
+    const { tinLookup: _tin, sssNumberLookup: _sss, philhealthLookup: _ph, pagIbigLookup: _pi, ...masked } =
+      employee as Employee & Partial<Record<EmployeeIdentifierLookup, string | null>>;
+    for (const field of employeeIdentifierFields) {
+      masked[field] = this.employeeIdentifiers.maskedValue(field, employee[field]);
+    }
+    return masked;
+  }
+
+  private employeeIdentifierWrite(data: Record<string, unknown>, creating: boolean) {
+    const values: Partial<Record<EmployeeIdentifierField | EmployeeIdentifierLookup, string | null>> = {};
+    for (const field of employeeIdentifierFields) {
+      const value = employeeIdentifierInput(data[field]);
+      if (value === null && !creating) continue;
+      values[field] = value === null ? null : this.employeeIdentifiers.storedValue(field, value);
+      if (field !== 'bankAccount' && this.employeeIdentifiers.mode !== 'off') {
+        values[employeeIdentifierLookups[field]] = value === null ? null : this.employeeIdentifiers.lookupValue(field, value);
+      }
+    }
+    return values;
+  }
+
+  private async maskEmployeeWrite(write: Promise<Employee>) {
+    try {
+      return this.maskEmployeeIdentifiers(await write);
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException('An employee identifier is already registered.');
+      }
+      throw new InternalServerErrorException('Employee details could not be saved.');
+    }
+  }
   
   // ==========================================
   // EMPLOYEES
@@ -425,7 +460,7 @@ export class EmployeesService {
     const employees = company
       ? await prisma.employee.findMany({ where: { company } })
       : await prisma.employee.findMany();
-    return employees.map(maskEmployeeIdentifiers);
+    return employees.map((employee) => this.maskEmployeeIdentifiers(employee));
   }
 
   async createEmployee(data: any) {
@@ -433,7 +468,8 @@ export class EmployeesService {
     // SECURITY FIX: Forces empty strings to NULL to prevent Unique Constraint crashes
     const sanitize = (val: any) => (val && val.toString().trim() !== '') ? val.toString().trim() : null;
 
-    const employee = await prisma.employee.create({
+    const identifierData = this.employeeIdentifierWrite(data as Record<string, unknown>, true);
+    return this.maskEmployeeWrite(prisma.employee.create({
       data: {
         employeeId: data.employeeId,
         firstName: data.firstName,
@@ -451,18 +487,13 @@ export class EmployeesService {
             }
           : {}),
         employmentStatus: data.employmentStatus,
-        tin: employeeIdentifierInput(data.tin),
-        sssNumber: employeeIdentifierInput(data.sssNumber),
-        philhealth: employeeIdentifierInput(data.philhealth),
-        pagIbig: employeeIdentifierInput(data.pagIbig),
-        bankAccount: employeeIdentifierInput(data.bankAccount),
+        ...identifierData,
         cashAdvanceBalance: data.cashAdvanceBalance || 0,
         cashAdvanceInstallment: data.cashAdvanceInstallment || 0,
         loanBalance: data.loanBalance || 0,
         loanInstallment: data.loanInstallment || 0,
       }
-    });
-    return maskEmployeeIdentifiers(employee);
+    }));
   }
 
   async updateEmployee(id: number, data: any) {
@@ -479,28 +510,21 @@ export class EmployeesService {
     // SECURITY FIX: Strip out empty values on updates too
     const sanitize = (val: any) => (val && val.toString().trim() !== '') ? val.toString().trim() : null;
     
-    for (const field of employeeIdentifierFields) {
-      const identifier = employeeIdentifierInput(employeePatch[field]);
-      if (identifier === null) {
-        delete employeePatch[field];
-      } else {
-        employeePatch[field] = identifier;
-      }
-    }
+    const identifierData = this.employeeIdentifierWrite(employeePatch, false);
+    for (const field of employeeIdentifierFields) delete employeePatch[field];
     if (cleanData.middleName !== undefined) cleanData.middleName = sanitize(cleanData.middleName);
 
-    const employee = await prisma.employee.update({
+    return this.maskEmployeeWrite(prisma.employee.update({
       where: { id },
-      data: cleanData,
-    });
-    return maskEmployeeIdentifiers(employee);
+      data: { ...cleanData, ...identifierData },
+    }));
   }
 
   async deleteEmployee(id: number) {
     const employee = await prisma.employee.delete({
       where: { id },
     });
-    return maskEmployeeIdentifiers(employee);
+    return this.maskEmployeeIdentifiers(employee);
   }
 
   // ==========================================

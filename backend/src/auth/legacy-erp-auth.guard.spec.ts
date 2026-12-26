@@ -21,7 +21,7 @@ import {
 } from './legacy-erp-auth.guard';
 
 function mockDatabase() {
-  return Object.fromEntries(
+  const models = Object.fromEntries(
     [
       'product',
       'warehouse',
@@ -38,6 +38,11 @@ function mockDatabase() {
       { findMany: jest.fn().mockResolvedValue([{ company: 'Audit' }]) },
     ]),
   ) as Record<string, { findMany: jest.Mock }>;
+  const database = Object.assign(models, {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(database)),
+  });
+  return database;
 }
 jest.mock('@prisma/client', () => {
   const actual =
@@ -478,7 +483,7 @@ describe('Legacy ERP authenticated company and module boundaries', () => {
   ] as const)(
     'rejects a foreign existing %s referenced by the body',
     async (model, reference) => {
-      db[model].findMany.mockResolvedValue([{ company: 'Other' }]);
+      db[model].findMany.mockResolvedValue(model === 'employee' ? [] : [{ company: 'Other' }]);
       await expect(
         guard.canActivate(
           contextFor(

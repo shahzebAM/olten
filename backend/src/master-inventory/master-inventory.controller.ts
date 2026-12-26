@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
+import { withCompanyRows } from '../employees/payroll-company-scope';
 import {
   assertLegacyStockFloor,
   lockProduct,
@@ -581,14 +582,14 @@ export class MasterInventoryController {
 
   @Get('inventory-movements')
   async findAllMovements(@Query('company') company: string) {
-    return this.prisma.inventoryMovement.findMany({
+    return withCompanyRows(this.prisma, company, (tx) => tx.inventoryMovement.findMany({
       where: { company },
       orderBy: { date: 'desc' },
       include: {
         warehouse: true,
         employee: { select: { id: true, employeeId: true, firstName: true, middleName: true, lastName: true } },
       },
-    });
+    }));
   }
 
   @Delete('inventory-movements/clear/:company')

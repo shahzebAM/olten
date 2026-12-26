@@ -7,12 +7,14 @@ import {
   NotFoundException,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import { AuthSessionService } from './auth-session.service';
+import { withCompanyRows } from '../employees/payroll-company-scope';
 
 export type PayrollRequest = Request & {
   payrollActor?: { id: number; username: string };
+  payrollCompany?: string;
 };
 
 @Injectable()
@@ -35,9 +37,9 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
     return id;
   }
 
-  private async employee(company: string, value: unknown) {
+  private async employee(database: Prisma.TransactionClient, company: string, value: unknown) {
     if (
-      !(await this.prisma.employee.findFirst({
+      !(await database.employee.findFirst({
         where: { id: this.id(value), company },
         select: { id: true },
       }))
@@ -46,6 +48,7 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
   }
 
   private async record(
+    database: Prisma.TransactionClient,
     company: string,
     kind: 'attendance' | 'payroll',
     value: unknown,
@@ -53,16 +56,17 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
     const where = { id: this.id(value), employee: { company } };
     const found =
       kind === 'attendance'
-        ? await this.prisma.attendance.findFirst({
+        ? await database.attendance.findFirst({
             where,
             select: { id: true },
           })
-        : await this.prisma.payroll.findFirst({ where, select: { id: true } });
+        : await database.payroll.findFirst({ where, select: { id: true } });
     if (!found)
       throw new NotFoundException('Record not found in this workspace.');
   }
 
   private async records(
+    database: Prisma.TransactionClient,
     company: string,
     kind: 'attendance' | 'payroll',
     value: unknown,
@@ -75,8 +79,8 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
     const where = { id: { in: ids }, employee: { company } };
     const rows =
       kind === 'attendance'
-        ? await this.prisma.attendance.findMany({ where, select: { id: true } })
-        : await this.prisma.payroll.findMany({ where, select: { id: true } });
+        ? await database.attendance.findMany({ where, select: { id: true } })
+        : await database.payroll.findMany({ where, select: { id: true } });
     if (rows.length !== ids.length)
       throw new NotFoundException(
         'A selected record was not found in this workspace.',
@@ -146,12 +150,6 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
         ? 'payroll'
         : undefined;
     const recordId = request.params.id;
-    if (recordId !== undefined) {
-      if (history) await this.record(company, history, recordId);
-      else await this.employee(company, recordId);
-    }
-    if (history && body.employeeId !== undefined)
-      await this.employee(company, body.employeeId);
     if (
       path === '/employees/attendance' &&
       request.method === 'POST' &&
@@ -164,9 +162,21 @@ export class PayrollAuthGuard implements CanActivate, OnModuleDestroy {
       body.employeeId === undefined
     )
       throw new BadRequestException('A valid employee is required.');
-    await this.records(company, 'attendance', body.recordIds);
-    await this.records(company, 'payroll', body.payrollIds);
+    if (recordId !== undefined || (history && body.employeeId !== undefined)
+      || body.recordIds !== undefined || body.payrollIds !== undefined) {
+      await withCompanyRows(this.prisma, company, async (database) => {
+        if (recordId !== undefined) {
+          if (history) await this.record(database, company, history, recordId);
+          else await this.employee(database, company, recordId);
+        }
+        if (history && body.employeeId !== undefined)
+          await this.employee(database, company, body.employeeId);
+        await this.records(database, company, 'attendance', body.recordIds);
+        await this.records(database, company, 'payroll', body.payrollIds);
+      });
+    }
     request.headers['x-company'] = company;
+    request.payrollCompany = company;
     request.payrollActor = { id: user.id, username: user.username };
     if (['POST', 'PATCH', 'PUT'].includes(request.method)) {
       body.company = company;

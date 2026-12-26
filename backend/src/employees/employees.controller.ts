@@ -9,14 +9,17 @@ import {
   Query,
   Headers,
   UseGuards,
+  UseInterceptors,
   Req,
   BadRequestException,
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service'; 
 import { PayrollAuthGuard } from '../auth/payroll-auth.guard';
 import type { PayrollRequest } from '../auth/payroll-auth.guard';
+import { PayrollCompanyScopeInterceptor } from './payroll-company-scope';
 
 @Controller() 
+@UseInterceptors(PayrollCompanyScopeInterceptor)
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
 

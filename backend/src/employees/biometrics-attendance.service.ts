@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
+import type { PayrollTransactionRunner } from './payroll-company-scope';
 import { createHash } from 'node:crypto';
 import {
   APP_ATTENDANCE_POLICY,
@@ -213,7 +213,7 @@ async function importReplacement(
 }
 
 export async function importBiometricAttendance(
-  db: PrismaClient,
+  db: PayrollTransactionRunner,
   input: Record<string, unknown>,
   actor?: BiometricImportActor,
 ) {
